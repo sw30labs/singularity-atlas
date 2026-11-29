@@ -15,6 +15,7 @@
     switch (p) {
       case "/api/state": return realFetch("/data/state.json", { cache: "no-cache" });
       case "/api/globe": return realFetch("/data/globe.json", { cache: "no-cache" });
+      case "/api/math": return realFetch("/data/math.json", { cache: "no-cache" }).then(orEmpty({ series: [] }));
       case "/api/ingest": return json({ running: false, last: null });
       case "/api/graph":
         return realFetch(`/data/graph/${slug(q.get("entity") || "")}.json`).then(orEmpty({ nodes: [], edges: [], loop_editions: [] }));

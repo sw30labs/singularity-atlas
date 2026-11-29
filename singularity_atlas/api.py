@@ -11,8 +11,8 @@ from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import (config, feeds, llm, loop_archive, loop_sync, scheduler,
-               scoring, store)
+from . import (config, feeds, llm, loop_archive, loop_sync, math_feeds,
+               scheduler, scoring, store)
 
 
 @asynccontextmanager
@@ -139,6 +139,12 @@ def api_archive_entity(name: str = Query(...)) -> dict:
 def api_archive_sync() -> dict:
     """Pull any new editions now, instead of waiting for the daily job."""
     return scheduler.run_loop_sync_safe()
+
+
+@app.get("/api/math")
+def api_math() -> dict:
+    """Math problems solved series (ADR 0015). Served from data/math.json; refreshed daily."""
+    return math_feeds.load()
 
 
 @app.get("/api/feeds")

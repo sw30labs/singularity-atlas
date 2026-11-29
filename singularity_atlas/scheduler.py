@@ -7,7 +7,7 @@ import threading
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from . import config, loop_sync, pipeline, store
+from . import config, loop_sync, math_feeds, pipeline, store
 
 _lock = threading.Lock()
 _loop_lock = threading.Lock()
@@ -52,6 +52,21 @@ def last_loop_sync() -> dict | None:
     return _last_loop_sync
 
 
+def run_math_refresh_safe() -> dict | None:
+    """Refresh the math-problems-solved feeds (ADR 0015). Never raises."""
+    try:
+        d = math_feeds.refresh()
+        return {k: v.get("status") for k, v in d.get("sources", {}).items()}
+    except Exception as e:  # defensive: the dashboard must keep running
+        print(f"math refresh failed: {e!r}")
+        return None
+
+
+def _math_catchup() -> None:
+    if math_feeds.due():
+        run_math_refresh_safe()
+
+
 def _loop_sync_catchup() -> None:
     """Sync at boot only if the feed has not been checked recently."""
     if loop_sync.due():
@@ -70,10 +85,14 @@ def start() -> None:
     _scheduler.add_job(run_loop_sync_safe, "interval",
                        hours=config.LOOP_SYNC_INTERVAL_H,
                        id="loop-sync", max_instances=1, coalesce=True)
+    _scheduler.add_job(run_math_refresh_safe, "interval",
+                       hours=config.MATH_REFRESH_H,
+                       id="math-refresh", max_instances=1, coalesce=True)
     _scheduler.start()
     # boot cycles in background so the server is immediately responsive
     threading.Thread(target=run_ingest_safe, daemon=True).start()
     threading.Thread(target=_loop_sync_catchup, daemon=True).start()
+    threading.Thread(target=_math_catchup, daemon=True).start()
 
 
 def stop() -> None:

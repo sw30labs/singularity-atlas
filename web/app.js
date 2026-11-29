@@ -589,6 +589,275 @@ function drawEgo(canvas, center, ego) {
   ctx.fillText(center.slice(0, 24), cx, cy + 20);
 }
 
+/* ---------------- math problems solved (ADR 0015) ----------------
+   Step lines through real source rows only, on a shared calendar-year axis (one small multiple
+   per feed, linear y each). Hover / tap / arrow keys select the nearest REAL point; its tooltip
+   fields and source links are baked into /api/math (data/math.json in the static site). */
+
+let MATH = null;
+const SVGNS = "http://www.w3.org/2000/svg";
+const DAY_MS = 86400000;
+
+function svgEl(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function htmlEl(tag, cls, text, parent) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function extLink(href, text, parent) {
+  if (!/^https:\/\//.test(href || "")) return null;
+  const a = htmlEl("a", "", text, parent);
+  a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+  return a;
+}
+const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
+function prettyDay(d) {
+  const t = new Date(dayMs(d));
+  return isNaN(t) ? d : t.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+}
+function niceScale(v) {          // integer tick step, ~4 intervals
+  const raw = Math.max(v, 1) / 4;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  let step = 10 * p;
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw && Number.isInteger(m * p)) { step = m * p; break; }
+  return { vmax: Math.max(step, Math.ceil(v / step) * step), step };
+}
+
+function renderMathChart(root, data, big) {
+  root.textContent = "";
+  const series = (data.series || []).filter((s) => (s.points || []).length);
+  if (!series.length) {
+    htmlEl("div", "loading", "math feeds temporarily unavailable", root);
+    return;
+  }
+  const W = Math.max(280, root.clientWidth - 16);
+  const H = big ? (W > 900 ? 230 : 190) : (W < 420 ? 130 : 150);
+  const M = { l: 40, r: 10, t: 16, b: 18 };
+  const all = series.flatMap((s) => s.points.map((p) => dayMs(p.d)));
+  const t0 = Math.min(...all) - 30 * DAY_MS;
+  const gen = Date.parse(data.generated_at || "") || Date.now();
+  const t1 = Math.max(Math.max(...all), gen) + 10 * DAY_MS;
+  const x = (t) => M.l + ((t - t0) / (t1 - t0)) * (W - M.l - M.r);
+  const tip = htmlEl("div", "math-tip hidden", null, root);
+  tip.setAttribute("role", "status");
+  let pinned = false, hideTimer = null, active = null;
+
+  function showTip(entry, svg, hi, pin) {
+    clearTimeout(hideTimer);
+    active = entry;
+    if (pin) pinned = true;
+    const { s, p } = entry;
+    const src = (data.sources || {})[s.source] || {};
+    tip.textContent = "";
+    htmlEl("div", "feed", src.feed || s.source, tip);
+    htmlEl("div", "", `${s.label} · ${prettyDay(p.d)}`, tip);
+    htmlEl("div", "val", p.label, tip);
+    if (p.split) htmlEl("div", "split", Object.entries(p.split).map(([k, v]) => `${k}: ${v}`).join(" · "), tip);
+    if (p.note) htmlEl("div", "note", p.note, tip);
+    if (p.ref) htmlEl("div", "ref", p.ref, tip);
+    const links = htmlEl("div", "", null, tip);
+    extLink(p.url, "source row ↗", links);
+    extLink(s.src, "data file ↗", links);
+    hi.setAttribute("cx", entry.px); hi.setAttribute("cy", entry.py);
+    hi.setAttribute("r", 5); hi.style.display = "";
+    const box = root.getBoundingClientRect(), sb = svg.getBoundingClientRect();
+    const scale = sb.width / W;
+    const ax = sb.left - box.left + entry.px * scale, ay = sb.top - box.top + entry.py * scale;
+    tip.classList.remove("hidden");
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = ax + 12;
+    if (left + tw > root.clientWidth - 4) left = Math.max(4, ax - tw - 12);
+    let top = ay - th - 10;
+    if (top < 0) top = ay + 12;
+    tip.style.left = `${left}px`; tip.style.top = `${top}px`;
+  }
+  function hideTip(force) {
+    if (pinned && !force) return;
+    pinned = false; active = null;
+    tip.classList.add("hidden");
+    root.querySelectorAll(".hi").forEach((h) => { h.style.display = "none"; });
+  }
+  tip.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+  tip.addEventListener("pointerleave", () => { if (!pinned) hideTimer = setTimeout(() => hideTip(), 300); });
+
+  for (const panel of data.panels || []) {
+    const ps = series.filter((s) => s.panel === panel.id);
+    const src = (data.sources || {})[ps[0] ? ps[0].source : ""] || {};
+    const wrap = htmlEl("div", "math-sub", null, root);
+    htmlEl("div", "math-sub-title", panel.title, wrap);
+    const leg = htmlEl("div", "math-legend", null, wrap);
+    if (!ps.length) {
+      htmlEl("span", "unavail", "temporarily unavailable", leg);
+      continue;
+    }
+    for (const s of ps) {
+      const it = htmlEl("span", "", null, leg);
+      const sw = htmlEl("i", s.dashed ? "dash" : "", null, it);
+      sw.style.setProperty("--c", s.color);
+      it.appendChild(document.createTextNode(s.label));
+    }
+    if (src.status && src.status !== "ok") htmlEl("span", "unavail", `feed ${src.status}`, leg);
+
+    const sc = panel.unit === "%" ? { vmax: 100, step: 25 } : niceScale(Math.max(...ps.flatMap((s) => s.points.map((p) => p.v))));
+    const vmax = sc.vmax;
+    const y = (v) => M.t + (1 - v / vmax) * (H - M.t - M.b);
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "math-svg", tabindex: "0", role: "img",
+      "aria-label": `${panel.title}: line chart. Use arrow keys to step through data points.` }, wrap);
+    // grid: years (labelled) + quarters; y quartiles
+    const yr0 = new Date(t0).getUTCFullYear(), yr1 = new Date(t1).getUTCFullYear();
+    for (let yr = yr0; yr <= yr1; yr++) {
+      for (let q = 0; q < 4; q++) {
+        const t = Date.UTC(yr, q * 3, 1);
+        if (t < t0 || t > t1) continue;
+        svgEl("line", { x1: x(t), x2: x(t), y1: M.t, y2: H - M.b, class: q ? "grid" : "grid year" }, svg);
+        if (!q) svgEl("text", { x: x(t) + 3, y: H - 5, class: "axis-label" }, svg).textContent = String(yr);
+      }
+    }
+    for (let v = 0; v <= vmax + 1e-9; v += sc.step) {
+      svgEl("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), class: "grid" }, svg);
+      svgEl("text", { x: M.l - 4, y: y(v) + 3, "text-anchor": "end", class: "axis-label" }, svg)
+        .textContent = panel.unit === "%" ? `${v}%` : String(Math.round(v));
+    }
+    // start marker: where this feed's real data begins (nothing drawn before it)
+    const startS = ps.reduce((a, s) => (!a || s.start < a.start ? s : a), null);
+    if (startS && startS.start) {
+      const sx = x(dayMs(startS.start));
+      svgEl("line", { x1: sx, x2: sx, y1: M.t - 6, y2: H - M.b, class: "start-mark" }, svg);
+      // full note when it fits, else just the start date (approx. 5.4px per char at 8.5px mono)
+      const right = sx <= W * 0.55;
+      const room = right ? W - M.r - sx - 4 : sx - 4;
+      let txt = `${startS.start_note || "series begins"} · ${prettyDay(startS.start)}`;
+      if (txt.length * 5.4 > room) txt = `starts ${prettyDay(startS.start)}`;
+      const lbl = svgEl("text", { x: right ? sx + 4 : sx - 4, y: M.t - 6, class: "start-label",
+        "text-anchor": right ? "start" : "end" }, svg);
+      lbl.textContent = right ? `▸ ${txt}` : `${txt} ◂`;
+    }
+    const entries = [];
+    ps.forEach((s, si) => {
+      const pts = s.points.map((p) => ({ s, p, si, px: x(dayMs(p.d)), py: y(p.v) }));
+      let d = "";
+      pts.forEach((e, i) => { d += i ? ` H${e.px.toFixed(1)} V${e.py.toFixed(1)}` : `M${e.px.toFixed(1)} ${e.py.toFixed(1)}`; });
+      svgEl("path", { d, fill: "none", stroke: s.color, "stroke-width": big ? 2 : 1.6,
+        "stroke-dasharray": s.dashed ? "5 4" : "none", "stroke-linejoin": "round" }, svg);
+      const r = pts.length > 60 ? 1.6 : 2.6;
+      for (const e of pts) svgEl("circle", { cx: e.px, cy: e.py, r, fill: s.color }, svg);
+      entries.push(...pts);
+    });
+    const hi = svgEl("circle", { class: "hi", r: 5, cx: -10, cy: -10 }, svg);
+    hi.style.display = "none";
+
+    const nearest = (ev, maxPx) => {
+      const b = svg.getBoundingClientRect();
+      const k = W / b.width;
+      const mx = (ev.clientX - b.left) * k, my = (ev.clientY - b.top) * k;
+      let best = null, bd = Infinity;
+      for (const e of entries) {
+        const dd = Math.hypot(e.px - mx, e.py - my);
+        if (dd < bd) { bd = dd; best = e; }
+      }
+      return bd <= maxPx * k ? best : null;
+    };
+    svg.addEventListener("pointermove", (ev) => {
+      if (pinned || ev.pointerType === "touch") return;
+      const e = nearest(ev, 22);
+      if (e) showTip(e, svg, hi, false);
+      else hideTimer = setTimeout(() => hideTip(), 250);
+    });
+    svg.addEventListener("pointerleave", () => { if (!pinned) hideTimer = setTimeout(() => hideTip(), 300); });
+    svg.addEventListener("click", (ev) => {
+      const e = nearest(ev, ev.pointerType === "touch" ? 34 : 24);
+      if (e) { root.querySelectorAll(".hi").forEach((h) => { h.style.display = "none"; }); showTip(e, svg, hi, true); }
+      else hideTip(true);
+      ev.stopPropagation();
+    });
+    // keyboard: arrows step through real points, Up/Down switch series, Esc closes
+    let kSeries = 0, kIdx = -1;
+    svg.addEventListener("keydown", (ev) => {
+      const list = (si) => entries.filter((e) => e.si === si);
+      if (ev.key === "Escape") { hideTip(true); return; }
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(ev.key)) return;
+      ev.preventDefault();
+      if (ev.key === "ArrowUp") kSeries = (kSeries + ps.length - 1) % ps.length;
+      if (ev.key === "ArrowDown") kSeries = (kSeries + 1) % ps.length;
+      const L = list(kSeries);
+      if (kIdx < 0 || kIdx >= L.length) kIdx = L.length - 1;
+      if (ev.key === "ArrowLeft") kIdx = Math.max(0, kIdx - 1);
+      if (ev.key === "ArrowRight") kIdx = Math.min(L.length - 1, kIdx + 1);
+      if (ev.key === "Home") kIdx = 0;
+      if (ev.key === "End") kIdx = L.length - 1;
+      root.querySelectorAll(".hi").forEach((h) => { h.style.display = "none"; });
+      showTip(L[kIdx], svg, hi, true);
+    });
+    svg.addEventListener("blur", () => { if (!tip.contains(document.activeElement)) setTimeout(() => {
+      if (!root.contains(document.activeElement)) hideTip(true); }, 150); });
+  }
+  root.onclick = (ev) => { if (!tip.contains(ev.target)) hideTip(true); };   // property, not a listener: re-renders replace it
+}
+
+function renderMathFoot(el, data, full) {
+  el.textContent = "";
+  const p = htmlEl("div", "", "Data: ", el);
+  const srcs = Object.values(data.sources || {});
+  srcs.forEach((s, i) => {
+    extLink(s.page || s.url, s.feed, p);
+    p.appendChild(document.createTextNode(` (${s.license}${s.status && s.status !== "ok" ? `, ${s.status}` : ""})`));
+    if (i < srcs.length - 1) p.appendChild(document.createTextNode(" · "));
+  });
+  const caveats = data.caveats || [];
+  if (full) {
+    htmlEl("div", "", srcs.map((s) => s.attribution).filter(Boolean).join(" · "), el);
+    const ul = htmlEl("ul", "", null, el);
+    for (const c of caveats) htmlEl("li", "", c, ul);
+    if (data.method) htmlEl("div", "", `Method: ${data.method}`, el);
+  } else if (caveats.length) {
+    htmlEl("div", "", `${caveats[0]} Tap a point for its source row; EXPAND for all caveats.`, el);
+  }
+}
+
+function drawMath() {
+  if (!MATH) return;
+  renderMathChart($("#math-chart"), MATH, false);
+  renderMathFoot($("#math-foot"), MATH, false);
+  if (!$("#math-modal").classList.contains("hidden")) {
+    renderMathChart($("#math-chart-big"), MATH, true);
+    renderMathFoot($("#math-foot-big"), MATH, true);
+  }
+}
+function openMathModal() {
+  $("#math-modal").classList.remove("hidden");
+  drawMath();
+  $("#math-close").focus();
+}
+function closeMathModal() {
+  $("#math-modal").classList.add("hidden");
+  if (location.hash === "#math") history.replaceState(null, "", location.pathname + location.search);
+}
+$("#math-expand").addEventListener("click", openMathModal);
+$("#math-close").addEventListener("click", closeMathModal);
+$("#math-modal").addEventListener("click", (ev) => { if (ev.target.id === "math-modal") closeMathModal(); });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && !$("#math-modal").classList.contains("hidden") && !ev.target.closest(".math-svg")) closeMathModal();
+});
+let mathResizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(mathResizeTimer); mathResizeTimer = setTimeout(drawMath, 200); });
+
+async function pollMath() {
+  try {
+    MATH = await fetch("/api/math").then((x) => x.json());
+  } catch (e) {
+    MATH = { series: [], sources: {}, panels: [] };
+  }
+  drawMath();
+  if (location.hash === "#math" && $("#math-modal").classList.contains("hidden")) openMathModal();
+}
+
 /* ---------------- polling ---------------- */
 
 async function pollState() {
@@ -633,6 +902,8 @@ try {
 pollState();
 pollGlobe();
 pollIngest();
+pollMath();
 setInterval(pollState, 30000);
+setInterval(pollMath, 3600000);
 setInterval(pollGlobe, 300000);
 setInterval(pollIngest, 2000);

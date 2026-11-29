@@ -62,6 +62,41 @@ def sanitize_state(st: dict) -> dict:
     return st
 
 
+MATH_POINT_KEYS = ("d", "v", "label", "split", "note", "ref", "url", "problems", "row", "file", "id")
+
+
+def load_math(get) -> dict:
+    """/api/math, else data/math.json (a uvicorn started before this code existed has no
+    endpoint), else an empty 'temporarily unavailable' payload. Whitelists fields, keeps
+    https source links only, and never ships raw fetch errors."""
+    try:
+        m = get("/api/math")
+    except Exception as e:
+        print(f"/api/math unavailable ({e}); falling back to data/math.json", file=sys.stderr)
+        try:
+            m = json.loads((ROOT / "data" / "math.json").read_text())
+        except (OSError, ValueError):
+            m = {}
+    https = lambda u: u if isinstance(u, str) and u.startswith("https://") else None
+    series = []
+    for s in m.get("series") or []:
+        pts = [{k: p.get(k) for k in MATH_POINT_KEYS if k in p} for p in s.get("points") or []]
+        for p in pts:
+            p["url"] = https(p.get("url"))
+        series.append({**{k: s.get(k) for k in ("id", "panel", "source", "label", "color", "dashed",
+                                                 "start", "start_note")},
+                       "src": https(s.get("src")), "points": pts})
+    sources = {}
+    for k, v in (m.get("sources") or {}).items():
+        st = v.get("status")
+        sources[k] = {**{f: v.get(f) for f in ("feed", "license", "attribution", "fetched_at", "start", "end")},
+                      "url": https(v.get("url")), "page": https(v.get("page")),
+                      "status": st if st in ("ok", "stale") else UNAVAILABLE}
+    return {"title": m.get("title") or "Math problems solved", "generated_at": m.get("generated_at"),
+            "panels": m.get("panels") or [], "sources": sources, "series": series,
+            "caveats": m.get("caveats") or [], "method": m.get("method")}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
@@ -80,6 +115,7 @@ def main() -> int:
 
     st = sanitize_state(get("/api/state"))
     dump(out / "data" / "state.json", st)
+    dump(out / "data" / "math.json", load_math(get))
     gl = get("/api/globe")
     dump(out / "data" / "globe.json", gl)
 
