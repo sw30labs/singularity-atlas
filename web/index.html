@@ -149,6 +149,15 @@
         <div id="archive-hits"></div>
       </div>
     </div>
+
+    <div class="panel" id="math-panel">
+      <div class="panel-head"><span class="panel-title">MATH PROBLEMS SOLVED</span>
+        <button id="math-expand" class="panel-btn" type="button" aria-label="Expand the math problems solved chart">EXPAND ⤢</button></div>
+      <div class="panel-body">
+        <div id="math-chart" class="math-chart"><div class="loading">loading feeds…</div></div>
+        <div id="math-foot" class="math-foot"></div>
+      </div>
+    </div>
   </aside>
 
 </main>
@@ -161,6 +170,19 @@
     <button id="drawer-close" aria-label="close">×</button>
   </div>
   <div class="drawer-body" id="drawer-body"></div>
+</div>
+
+<div id="math-modal" class="math-modal hidden" role="dialog" aria-modal="true" aria-labelledby="math-modal-title">
+  <div class="math-modal-box">
+    <div class="drawer-head">
+      <span id="math-modal-title">MATH PROBLEMS SOLVED · ERDŐS · EPOCH OPEN PROBLEMS · FRONTIERMATH</span>
+      <button id="math-close" class="math-close" type="button" aria-label="close">×</button>
+    </div>
+    <div class="math-modal-body">
+      <div id="math-chart-big" class="math-chart"></div>
+      <div id="math-foot-big" class="math-foot"></div>
+    </div>
+  </div>
 </div>
 
 <script src="/static/app.js"></script>

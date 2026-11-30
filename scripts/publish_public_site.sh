@@ -7,7 +7,7 @@
 #
 # Layout of the site repo after each run (live mode = scripts/build_live_site.py present):
 #   /index.html /app.js /style.css /favicon.svg /static-shim.js   <- interactive Atlas (static)
-#   /data/{state,globe,entities}.json /data/{graph,archive-entity}/<slug>.json   <- baked API data
+#   /data/{state,globe,entities,math}.json /data/{graph,archive-entity}/<slug>.json   <- baked API data
 #   /vendor/{globe.gl.min.js,earth-night.jpg}                      <- pinned, vendored
 #   /snapshot.json                                                 <- latest slim snapshot (monitoring)
 #   /board/{index.html,board.png}                                  <- today's screenshot board
@@ -68,6 +68,10 @@ for i in $(seq 1 36); do
 done
 echo "$(stamp) brief date: ${BD:-none} (today UTC ${TODAY_UTC})"
 
+# Math-problems-solved feeds (ADR 0015): refresh data/math.json from the three public feeds.
+# Local fetch only; on failure the cached copy is used, and the build falls back to it either way.
+uv run python -m singularity_atlas.math_feeds || echo "$(stamp) math feeds refresh skipped (using cached data/math.json)"
+
 # Export straight into the build dir when the exporter supports --out (keeps docs/ untouched);
 # older exporter versions only write docs/, so fall back to copying from there.
 if grep -q -- '"--out"' scripts/export_public_snapshot.py; then
@@ -122,7 +126,7 @@ for f in index.html snapshot.json; do
   sz=$(stat -f%z "$BUILD/$f"); [ "$sz" -lt 1000000 ] || { echo "$(stamp) FAIL: $f too large ($sz)" >&2; exit 1; }
 done
 # Leak scan over every text file we ship (vendor/ is checked by pinned sha256 in the builder instead).
-LEAK_RE="$HOME"'|/Users/[A-Za-z0-9._-]+/|spidersacstudio|loop_issues|innermost-loop-markdown|ALL_ISSUES\.md|Accelerando\.md|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|NEO4J_PASSWORD|neo4j://|bolt://|qwen[0-9.]*:[0-9a-z]|fonts\.googleapis\.com|fonts\.gstatic\.com'
+LEAK_RE="$HOME"'|/Users/[A-Za-z0-9._-]+/|spidersacstudio|loop_issues|innermost-loop-markdown|ALL_ISSUES\.md|Accelerando\.md|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|NEO4J_PASSWORD|neo4j://|bolt://|epoch-benchmarks-staging-private|inspect_ai_logs|qwen[0-9.]*:[0-9a-z]|fonts\.googleapis\.com|fonts\.gstatic\.com'
 if find "$BUILD" -type f \( -name '*.html' -o -name '*.json' -o -name '*.js' -o -name '*.css' \) -not -path '*/vendor/*' -print0 | \
      xargs -0 grep -EIl "$LEAK_RE" >&2; then
   echo "$(stamp) FAIL: leak scan matched (files above) — refusing to publish" >&2; exit 1
@@ -137,7 +141,7 @@ python3 - "$BUILD/live" <<'PY' || { echo "$(stamp) FAIL: live data scan" >&2; ex
 import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
-CAPS = {"data/state.json": 400_000, "data/globe.json": 200_000, "data/entities.json": 20_000,
+CAPS = {"data/state.json": 400_000, "data/globe.json": 200_000, "data/entities.json": 20_000, "data/math.json": 200_000,
         "index.html": 50_000, "app.js": 100_000, "style.css": 60_000, "static-shim.js": 10_000, "favicon.svg": 10_000}
 DIR_CAPS = {"data/graph": 60_000, "data/archive-entity": 20_000}
 FORBIDDEN = {"snippet", "description", "body", "content", "markdown", "html"}
@@ -168,6 +172,15 @@ for f in sorted(p for p in root.rglob("*") if p.is_file()):
         elif isinstance(o, list):
             for v in o: walk(v, path + "[]")
     walk(json.loads(f.read_text()), "")
+mp = root / "data/math.json"
+if mp.exists():                          # ADR 0015: every point links to an https source; series name one
+    m = json.loads(mp.read_text())
+    for s in m.get("series") or []:
+        if not str(s.get("src") or "").startswith("https://"):
+            bad.append(f"math series {s.get('id')} has no https source")
+        for pt in s.get("points") or []:
+            if not str(pt.get("url") or "").startswith("https://") or not pt.get("ref"):
+                bad.append(f"math point {s.get('id')} {pt.get('d')} lacks url/ref"); break
 st = json.loads((root / "data/state.json").read_text())
 if (st.get("llm") or {}).get("preferred") or (st.get("llm") or {}).get("active"):
     bad.append("state.llm exposes a model name")
@@ -322,7 +335,7 @@ fi
 
 # Final allowlist check over the whole site tree (excluding .git).
 BAD=$(find "$SITE" -path "$SITE/.git" -prune -o -type f -print | sed "s|^$SITE/||" | \
-      grep -Ev '^(index\.html|snapshot\.json|board\.png|app\.js|style\.css|favicon\.svg|static-shim\.js|_headers|robots\.txt|404\.html|README\.md|archive/index\.html|board/(index\.html|board\.png)|vendor/(globe\.gl\.min\.js|earth-night\.jpg)|data/(state|globe|entities)\.json|data/(graph|archive-entity)/[a-z0-9-]+\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}/(index\.html|snapshot\.json|board\.png))$' || true)
+      grep -Ev '^(index\.html|snapshot\.json|board\.png|app\.js|style\.css|favicon\.svg|static-shim\.js|_headers|robots\.txt|404\.html|README\.md|archive/index\.html|board/(index\.html|board\.png)|vendor/(globe\.gl\.min\.js|earth-night\.jpg)|data/(state|globe|entities|math)\.json|data/(graph|archive-entity)/[a-z0-9-]+\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}/(index\.html|snapshot\.json|board\.png))$' || true)
 [ -z "$BAD" ] || { echo "$(stamp) FAIL: non-allowlisted files in site repo:"$'\n'"$BAD" >&2; exit 1; }
 
 # ---------------------------------------------------------------- 5. commit + push (site repo only)

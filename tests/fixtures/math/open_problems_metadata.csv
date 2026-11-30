@@ -1,0 +1,7 @@
+problem_id,title,field,short_description,notability,tags,attribution,solved,solved_by_human,solved_by_ai_and_human,solved_date
+p-ai-1,AI Problem <One>,Number theory,,Solid result,,,True,False,False,2026-06-09
+p-open,Still Open,Combinatorics,,Moderately interesting,,,False,False,False,
+p-hai,Human And AI,Analysis,,Breakthrough,,,True,False,True,2026-07-27
+p-ai-2,AI Problem Two,Algebra,,Major advance,,,True,False,False,2026-07-27
+p-hum,Human Only,Geometry,,Solid result,,,True,True,False,2026-08-01
+p-undated,Solved Undated,Geometry,,Solid result,,,True,False,False,

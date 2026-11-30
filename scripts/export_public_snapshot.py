@@ -17,8 +17,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from singularity_atlas.math_chart import render_section  # noqa: E402  (stdlib-only module)
 DOCS = ROOT / "docs"
 STATE_URL = "http://127.0.0.1:8055/api/state"
+MATH_URL = "http://127.0.0.1:8055/api/math"
 ET = ZoneInfo("America/New_York")
 
 WIKI = "https://github.com/sw30labs/.github/wiki/singularity-atlas"
@@ -130,7 +133,20 @@ def slim(state: dict) -> dict:
     }
 
 
-def page(snap: dict) -> str:
+def load_math(url: str = MATH_URL) -> dict:
+    """/api/math, else the local data/math.json (older running backend), else empty."""
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            return json.load(r)
+    except Exception as e:
+        print(f"math: {url} unavailable ({e}); using data/math.json", file=sys.stderr)
+    try:
+        return json.loads((ROOT / "data" / "math.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def page(snap: dict, math: dict | None = None) -> str:
     vectors = snap.get("vectors") or {}
     chips = []
     for key, v in vectors.items():
@@ -215,6 +231,10 @@ def page(snap: dict) -> str:
     .vlabel {{ flex: 1; }}
     .vscore {{ font-family: var(--mono); }}
     .board {{ width: 100%; border: 1px solid rgba(45,49,66,0.12); margin: 1.5rem 0; background: #fff; }}
+    .math {{ margin: 2rem 0; }}
+    .mathwrap {{ background: #060a10; border: 1px solid rgba(45,49,66,0.12); }}
+    .mathwrap svg {{ display: block; width: 100%; height: auto; }}
+    .cav {{ list-style: disc; margin-left: 1.2rem; }}
     .grid {{ display: grid; grid-template-columns: 1.4fr 0.8fr; gap: 2rem; }}
     h2 {{ font-family: var(--serif); font-size: 1.4rem; font-weight: 400; margin: 1.2rem 0 0.6rem; }}
     .brief p {{ margin: 0.7rem 0; }}
@@ -241,6 +261,7 @@ def page(snap: dict) -> str:
       <div class="vecs">{''.join(chips)}</div>
     </div>
     {board_img}
+    {render_section(math) if math else ""}
     <div class="grid">
       <section class="brief">
         {brief_head}
@@ -273,7 +294,7 @@ def main() -> int:
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     (out / "snapshot.json").write_text(json.dumps(snap, indent=2) + "\n")
-    (out / "index.html").write_text(page(snap))
+    (out / "index.html").write_text(page(snap, load_math()))
     print(f"wrote {out / 'index.html'}  SI={snap.get('si')}  {snap.get('generated_et')}")
     return 0
 

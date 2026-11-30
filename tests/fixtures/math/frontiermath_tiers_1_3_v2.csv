@@ -1,0 +1,6 @@
+Model version,mean_score,Best score (across scorers),Release date,Organization,Country,Training compute (FLOP),Training compute notes,stderr,Log viewer,Logs,Started at,id
+old-model,0.05,0.05,2024-01-25,LabA,US,,,0.01,,https://epoch-benchmarks-staging-private.s3.us-east-2.amazonaws.com/inspect_ai_logs/x.eval,2026-06-09T00:00:00.000Z,id-old
+worse-later,0.03,0.03,2024-06-01,LabB,US,,,0.01,,,2026-06-10T00:00:00.000Z,id-worse
+better,0.40,0.40,2025-03-01,LabC,US,,,0.01,,,2026-06-11T00:00:00.000Z,id-better
+no-date,0.99,0.99,,LabD,US,,,0.01,,,2026-06-12T00:00:00.000Z,id-nodate
+best,0.91,0.91,2026-11-18,LabE,US,,,0.01,,,2026-11-19T21:24:50.000Z,id-best

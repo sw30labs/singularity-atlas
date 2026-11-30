@@ -44,6 +44,9 @@ LOOP_ARCHIVE_DIR = ROOT / "ref" / "innermost-loop" / "the-innermost-loop-markdow
 LOOP_FETCH_DIR = DATA_DIR / "loop_issues"   # editions fetched from the live feed
 LOOP_SYNC_STATE_FILE = DATA_DIR / "loop_sync.json"
 WEB_DIR = ROOT / "web"
+MATH_FILE = DATA_DIR / "math.json"          # compact math-problems-solved series (ADR 0015)
+MATH_CACHE_DIR = DATA_DIR / "math_cache"    # raw feed copies + ETag/Last-Modified
+MATH_REFRESH_H = 24
 
 # ---------------------------------------------------------------------------
 # Neo4j

@@ -20,6 +20,7 @@ Format: Title, Status, Context, Decision, Consequences (positive/negative), Alte
 | [0012](0012-static-live-atlas-with-pinned-vendored-assets.md) | Static live Atlas via fetch shim and sha256-pinned vendored assets | Accepted (retrospective) |
 | [0013](0013-uv-and-setup-and-run-as-canonical-entry.md) | uv-managed project; `setup_and_run.sh` as canonical entry point | Accepted (retrospective) |
 | [0014](0014-offline-unit-tests-optional-integration.md) | Offline unit tests; Neo4j/corpus tests skip when unavailable | Accepted (retrospective) |
+| [0015](0015-math-problems-solved-feeds-and-chart.md) | Math problems solved: Erdős / Epoch open problems / FrontierMath feeds, grounded step-line chart on a year axis | Proposed |
 
 ## Scope and limits of this review
 

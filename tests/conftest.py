@@ -45,6 +45,8 @@ def _isolate_files(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "FEED_HEALTH_FILE", tmp_path / "feed_health.json")
     monkeypatch.setattr(config, "LOOP_FETCH_DIR", tmp_path / "loop_issues")
     monkeypatch.setattr(config, "LOOP_SYNC_STATE_FILE", tmp_path / "loop_sync.json")
+    monkeypatch.setattr(config, "MATH_FILE", tmp_path / "math.json")
+    monkeypatch.setattr(config, "MATH_CACHE_DIR", tmp_path / "math_cache")
     # the archive caches parsed editions in-process; keep tests independent
     loop_archive.invalidate()
     yield
