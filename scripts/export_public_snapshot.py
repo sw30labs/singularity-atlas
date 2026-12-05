@@ -86,6 +86,15 @@ def public_ingest(li: dict | None) -> dict | None:
     return out
 
 
+def milestone_fallback():
+    """View from `milestone sync` when the running backend predates ADR 0016."""
+    path = os.environ.get("ATLAS_MILESTONE_FILE")
+    try:
+        return json.loads(Path(path).read_text()) if path else None
+    except (OSError, ValueError):
+        return None
+
+
 def public_milestone(m) -> dict:
     """ADR 0016 milestone for the slim snapshot: gate, date, status only."""
     if not isinstance(m, dict) or m.get("status") not in ("none", "confirmed", "under_review"):
@@ -129,7 +138,7 @@ def slim(state: dict) -> dict:
         "epoch": (si.get("epoch") or {}).get("name"),
         "n_stories_24h": si.get("n_stories_24h"),
         "countdown": si.get("countdown"),
-        "milestone": public_milestone(state.get("milestone")),
+        "milestone": public_milestone(state.get("milestone") or milestone_fallback()),
         "vectors": vectors,
         "graph": state.get("graph"),
         "brief": {

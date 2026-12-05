@@ -24,6 +24,7 @@ data/si_latch_state.json is a rebuildable cache (derived view + feed observation
 
 CLI:
     uv run python -m singularity_atlas.milestone status
+    uv run python -m singularity_atlas.milestone sync     # update from data/ files, print view
     uv run python -m singularity_atlas.milestone replay [--history PATH] [--write]
     uv run python -m singularity_atlas.milestone unlatch --gate 67 --reason falsified \
         --evidence "..." --actor "Nicolas Cravino"
@@ -408,6 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="singularity_atlas.milestone")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    sub.add_parser("sync", help="update the latch from data/ files (no backend needed) and print the view")
     rp = sub.add_parser("replay", help="replay a si_history.jsonl (read-only)")
     rp.add_argument("--history", type=Path, default=None)
     rp.add_argument("--write", action="store_true", help="append the replayed latches to the ledger")
@@ -420,6 +422,16 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "status":
         print(json.dumps(current(), indent=1))
+    elif a.cmd == "sync":
+        # Used by the publish script so a backend started before this code existed still
+        # gets the milestone (same fallback idea as data/math.json, ADR 0015).
+        health = None
+        try:
+            health = json.loads(config.FEED_HEALTH_FILE.read_text())
+        except (OSError, ValueError):
+            pass
+        update_live(feed_health=health)
+        print(json.dumps(current()))
     elif a.cmd == "replay":
         r = replay(a.history or config.SI_HISTORY_FILE)
         if a.write:

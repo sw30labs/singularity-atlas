@@ -861,6 +861,8 @@ async function pollMath() {
 function renderMilestone(m) {
   const el = $("#si-milestone");
   if (!el) return;
+  // A backend older than ADR 0016 sends no milestone field: hide the badge rather than claim "none".
+  el.hidden = m === undefined;
   const status = (m && m.status) || "none";
   el.dataset.status = status;
   if (!m || m.gate == null) {

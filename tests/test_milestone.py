@@ -271,3 +271,28 @@ class TestPublicOutput:
         ex = self._load("export_public_snapshot")
         out = ex.public_milestone(self._latched_view())
         assert set(out) == {"gate", "name", "first_confirmed", "status"} and out["gate"] == 34
+
+
+class TestPublishFallback:
+    def test_sync_cli_then_build_fallback(self, tmp_path, monkeypatch, capsys):
+        for s in hist(day(0, 50), day(1, 50), day(2, 50)):
+            store.append_si(s)
+        assert milestone.main(["sync"]) == 0
+        view = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert view["gate"] == 34 and view["first_confirmed"] == "2026-11-03"
+        f = tmp_path / "m.json"
+        f.write_text(json.dumps(view))
+        monkeypatch.setenv("ATLAS_MILESTONE_FILE", str(f))
+        bl = TestPublicOutput()._load("build_live_site")
+        st = bl.sanitize_state({"feeds": {}, "llm": {}})          # old backend: no milestone field
+        assert st["milestone"]["gate"] == 34 and st["milestone"]["status"] == view["status"]  # stale -> under_review
+        ex = TestPublicOutput()._load("export_public_snapshot")
+        assert ex.slim({"si": {}})["milestone"]["gate"] == 34
+
+    def test_backend_value_wins_over_fallback(self, tmp_path, monkeypatch):
+        f = tmp_path / "m.json"
+        f.write_text(json.dumps({"gate": 34, "status": "confirmed"}))
+        monkeypatch.setenv("ATLAS_MILESTONE_FILE", str(f))
+        bl = TestPublicOutput()._load("build_live_site")
+        st = bl.sanitize_state({"milestone": {"gate": 67, "status": "confirmed"}})
+        assert st["milestone"]["gate"] == 67

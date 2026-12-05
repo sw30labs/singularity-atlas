@@ -41,7 +41,8 @@ DAY=$(TZ=America/New_York date '+%Y-%m-%d')
 echo "$(stamp) start publish_public_site ($DAY, branch $BRANCH)"
 
 BUILD=$(mktemp -d "${TMPDIR:-/tmp}/atlas-build.XXXXXX")
-trap 'rm -rf "$BUILD"' EXIT
+MILESTONE_JSON="$BUILD.milestone.json"     # outside the build tree: never published as a file
+trap 'rm -rf "$BUILD" "$MILESTONE_JSON"' EXIT
 cd "$SRC"
 if [ -n "${ATLAS_FROM_COMMIT:-}" ]; then
   # Backfill mode: take the 3 public files exactly as committed in the old docs/ publishing.
@@ -76,6 +77,14 @@ echo "$(stamp) brief date: ${BD:-none} (today UTC ${TODAY_UTC})"
 # Math-problems-solved feeds (ADR 0015): refresh data/math.json from the three public feeds.
 # Local fetch only; on failure the cached copy is used, and the build falls back to it either way.
 uv run python -m singularity_atlas.math_feeds || echo "$(stamp) math feeds refresh skipped (using cached data/math.json)"
+
+# Singularity milestone (ADR 0016): update the latch from data/ files and keep the view as a
+# fallback for a backend started before this code existed (it has no milestone field).
+if uv run python -m singularity_atlas.milestone sync > "$MILESTONE_JSON" 2>/dev/null; then
+  export ATLAS_MILESTONE_FILE="$MILESTONE_JSON"
+else
+  echo "$(stamp) milestone sync skipped (badge falls back to the backend's value)"
+fi
 
 # Export straight into the build dir when the exporter supports --out (keeps docs/ untouched);
 # older exporter versions only write docs/, so fall back to copying from there.

@@ -47,6 +47,17 @@ MILESTONE_KEYS = ("gate", "name", "first_confirmed", "status", "formula_version"
 MILESTONE_STATUS = ("none", "confirmed", "under_review")
 
 
+def milestone_fallback():
+    """A backend started before ADR 0016 has no milestone field; the publish script then
+    passes the view computed from data/ files (milestone sync) via ATLAS_MILESTONE_FILE."""
+    import os
+    path = os.environ.get("ATLAS_MILESTONE_FILE")
+    try:
+        return json.loads(Path(path).read_text()) if path else None
+    except (OSError, ValueError):
+        return None
+
+
 def public_milestone(m) -> dict:
     """ADR 0016 milestone, whitelisted: no ledger internals, evidence text or actors."""
     if not isinstance(m, dict) or m.get("status") not in MILESTONE_STATUS:
@@ -72,7 +83,7 @@ def sanitize_state(st: dict) -> dict:
     if isinstance(br, dict) and br.get("model") and br["model"] != "heuristic":
         br["model"] = "local LLM"                                     # no local model names
     st["ingest_running"] = False
-    st["milestone"] = public_milestone(st.get("milestone"))
+    st["milestone"] = public_milestone(st.get("milestone") or milestone_fallback())
     otd = st.get("on_this_date")
     if isinstance(otd, dict):
         st["on_this_date"] = {k: otd.get(k) for k in ("edition", "date", "title", "url")}
