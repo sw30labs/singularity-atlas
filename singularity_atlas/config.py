@@ -77,6 +77,7 @@ USER_AGENT = "singularity-atlas/0.1 (+https://localhost/singularity-atlas)"
 # Ingest scheduling
 # ---------------------------------------------------------------------------
 INGEST_INTERVAL_MIN = 15
+FEED_STALE_AFTER_H = 6           # last good fetch older than this -> feed is stale
 LOOP_SYNC_INTERVAL_H = 24        # Alex posts ~daily; the feed holds 20 issues
 BRIEF_MIN_NEW_ITEMS = 6          # skip brief if fewer new stories
 BRIEF_TOP_N = 14                 # stories fed to the LLM for the daily loop

@@ -46,6 +46,61 @@ def feed_health() -> dict[str, dict]:
     return _HEALTH
 
 
+def _parse_iso(s: str | None) -> datetime | None:
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def feed_status(now: datetime | None = None,
+                stale_after_h: float | None = None) -> dict[str, dict]:
+    """Classify every configured feed as ok / stale / broken / never.
+
+    ok     — last fetch succeeded and is no older than stale_after_h hours
+    stale  — last fetch succeeded but is older than stale_after_h hours,
+             or its timestamp cannot be read
+    broken — the last fetch failed, regardless of age
+    never  — no fetch has been recorded yet
+    """
+    now = now or datetime.now(timezone.utc)
+    if stale_after_h is None:
+        stale_after_h = config.FEED_STALE_AFTER_H
+    health = feed_health()
+    out: dict[str, dict] = {}
+    for feed in config.FEEDS:
+        h = health.get(feed["id"]) or {}
+        last = h.get("last_fetch")
+        entry = {
+            "id": feed["id"],
+            "label": feed["label"],
+            "kind": feed["kind"],
+            "status": "never",
+            "last_fetch": last,
+            "items": h.get("items", 0),
+            "error": h.get("error"),
+            "fetches": h.get("fetches", 0),
+            "age_h": None,
+        }
+        if h:
+            if not h.get("ok", False):
+                entry["status"] = "broken"
+            else:
+                fetched = _parse_iso(last)
+                age_h = ((now - fetched).total_seconds() / 3600
+                         if fetched else None)
+                entry["age_h"] = round(age_h, 3) if age_h is not None else None
+                entry["status"] = ("ok" if age_h is not None and age_h <= stale_after_h
+                                   else "stale")
+        out[feed["id"]] = entry
+    return out
+
+
 def _mkid(*parts: str) -> str:
     return hashlib.sha1("‖".join(p for p in parts if p).encode()).hexdigest()[:16]
 

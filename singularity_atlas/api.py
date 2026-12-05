@@ -151,7 +151,7 @@ def api_math() -> dict:
 def api_feeds() -> dict:
     return {"feeds": feeds.feed_health(), "configured": [
         {"id": f["id"], "label": f["label"], "kind": f["kind"]} for f in config.FEEDS
-    ]}
+    ], "status": feeds.feed_status()}
 
 
 # ---------------------------------------------------------------------------
