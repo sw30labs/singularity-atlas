@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import (config, feeds, llm, loop_archive, loop_sync, math_feeds,
-               scheduler, scoring, store)
+               milestone, scheduler, scoring, store)
 
 
 @asynccontextmanager
@@ -38,6 +38,7 @@ def api_state() -> dict:
     return {
         "si": current,
         "si_history": [{"ts": h["ts"], "si": h["si"]} for h in hist],
+        "milestone": _milestone(),
         "vectors": config.VECTORS,
         "signals": store.vector_signals(hours=config.SIGNAL_WINDOW_H, per_vector=10),
         "convergence": store.convergence(hours=config.SIGNAL_WINDOW_H, limit=14),
@@ -61,7 +62,22 @@ def api_si() -> dict:
     hist = store.si_history()
     return {"history": hist,
             "current": hist[-1] if hist else scoring.compute_si(),
-            "epochs": config.EPOCHS, "singularity_year": config.SINGULARITY_YEAR}
+            "epochs": config.EPOCHS, "singularity_year": config.SINGULARITY_YEAR,
+            "milestone": _milestone()}
+
+
+def _milestone() -> dict:
+    """Permanent milestone beside the live SI (ADR 0016); never fails the payload."""
+    try:
+        return milestone.current()
+    except Exception:  # noqa: BLE001
+        return milestone.public_view(milestone.fold([]))
+
+
+@app.get("/api/milestone")
+def api_milestone() -> dict:
+    """Highest confirmed epoch gate + first-confirmed UTC date (ADR 0016)."""
+    return _milestone()
 
 
 @app.get("/api/signals")

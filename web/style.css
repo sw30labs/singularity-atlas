@@ -85,6 +85,12 @@ body::after {
 .si-delta { fill: var(--text-dim); font-size: 9px; font-family: var(--mono); }
 .si-label { color: var(--text-dim); font-size: 9px; letter-spacing: 2px; margin-top: -4px; }
 
+.si-block svg { display: block; margin: -8px auto 0; }
+.si-milestone { margin-top: 1px; font-size: 8px; line-height: 11px; letter-spacing: 1.1px; white-space: nowrap;
+  color: var(--text-dim); border: 1px solid #23303c; border-radius: 3px; padding: 0 4px; display: inline-block; }
+.si-milestone[hidden] { display: none; }
+.si-milestone[data-status="confirmed"] { color: #ffd600; border-color: #5a4d00; }
+.si-milestone[data-status="under_review"] { color: #ff9100; border-color: #5a3300; border-style: dashed; }
 .epoch-block { min-width: 300px; }
 .epoch-dial {
   position: relative; display: flex; height: 18px;

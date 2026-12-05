@@ -42,6 +42,8 @@ def _isolate_files(tmp_path, monkeypatch):
     from singularity_atlas import config, loop_archive
     monkeypatch.setattr(config, "SEEN_FILE", tmp_path / "seen.json")
     monkeypatch.setattr(config, "SI_HISTORY_FILE", tmp_path / "si_history.jsonl")
+    monkeypatch.setattr(config, "SI_MILESTONES_FILE", tmp_path / "si_milestones.jsonl")
+    monkeypatch.setattr(config, "SI_LATCH_STATE_FILE", tmp_path / "si_latch_state.json")
     monkeypatch.setattr(config, "FEED_HEALTH_FILE", tmp_path / "feed_health.json")
     monkeypatch.setattr(config, "LOOP_FETCH_DIR", tmp_path / "loop_issues")
     monkeypatch.setattr(config, "LOOP_SYNC_STATE_FILE", tmp_path / "loop_sync.json")
