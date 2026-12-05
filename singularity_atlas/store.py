@@ -451,3 +451,39 @@ def si_history(limit: int = 500) -> list[dict]:
         except json.JSONDecodeError:
             continue
     return out
+
+
+# ---------------------------------------------------------------------------
+# Singularity milestone ledger (ADR 0016) — append-only JSONL + a small cache
+# ---------------------------------------------------------------------------
+
+def append_milestone_events(events: list[dict]) -> None:
+    """Append only; existing lines are never rewritten."""
+    with config.SI_MILESTONES_FILE.open("a") as f:
+        for e in events:
+            f.write(json.dumps(e, sort_keys=True) + "\n")
+
+
+def milestone_events() -> list[dict]:
+    if not config.SI_MILESTONES_FILE.exists():
+        return []
+    out = []
+    for line in config.SI_MILESTONES_FILE.read_text().splitlines():
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def load_latch_state() -> dict:
+    try:
+        return json.loads(config.SI_LATCH_STATE_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_latch_state(state: dict) -> None:
+    tmp = config.SI_LATCH_STATE_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, indent=1))
+    tmp.replace(config.SI_LATCH_STATE_FILE)

@@ -43,6 +43,22 @@ def dump(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
 
 
+MILESTONE_KEYS = ("gate", "name", "first_confirmed", "status", "formula_version", "evidence_hash", "rule")
+MILESTONE_STATUS = ("none", "confirmed", "under_review")
+
+
+def public_milestone(m) -> dict:
+    """ADR 0016 milestone, whitelisted: no ledger internals, evidence text or actors."""
+    if not isinstance(m, dict) or m.get("status") not in MILESTONE_STATUS:
+        return {"gate": None, "status": "none"}
+    out = {k: m.get(k) for k in MILESTONE_KEYS}
+    out["gates"] = [{k: g.get(k) for k in ("gate", "status", "first_confirmed")}
+                    for g in m.get("gates") or [] if isinstance(g, dict)]
+    if not isinstance(out["rule"], dict):
+        out["rule"] = None
+    return out
+
+
 def sanitize_state(st: dict) -> dict:
     for name, v in (st.get("feeds") or {}).items():
         if v.get("error"):
@@ -56,6 +72,7 @@ def sanitize_state(st: dict) -> dict:
     if isinstance(br, dict) and br.get("model") and br["model"] != "heuristic":
         br["model"] = "local LLM"                                     # no local model names
     st["ingest_running"] = False
+    st["milestone"] = public_milestone(st.get("milestone"))
     otd = st.get("on_this_date")
     if isinstance(otd, dict):
         st["on_this_date"] = {k: otd.get(k) for k in ("edition", "date", "title", "url")}

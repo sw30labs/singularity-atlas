@@ -18,7 +18,7 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from . import config, feeds, llm, scoring, store, taxonomy
+from . import config, feeds, llm, milestone, scoring, store, taxonomy
 
 
 class PipelineState(TypedDict, total=False):
@@ -200,6 +200,12 @@ def node_persist(state: PipelineState) -> dict:
 def node_score(state: PipelineState) -> dict:
     si = scoring.compute_si()
     store.append_si(si)
+    # Milestone latch (ADR 0016): reads history, appends to its own ledger only.
+    # Never allowed to break an ingest cycle.
+    try:
+        milestone.update_live(feed_health=feeds.feed_health())
+    except Exception as e:  # noqa: BLE001
+        print(f"milestone update skipped: {e}")
     return {"si": si}
 
 

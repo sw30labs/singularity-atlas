@@ -24,6 +24,11 @@ SITE="${ATLAS_SITE_DIR:-$HOME/REPOS/singularity-atlas-site}"  # clone of the pub
 SITE_REMOTE="git@github-atlas-site:sw30labs/singularity-atlas-site.git"  # ssh alias -> deploy key
 BRANCH="${ATLAS_SITE_BRANCH:-main}"
 case "$BRANCH" in *[!A-Za-z0-9._/-]*|"") echo "bad ATLAS_SITE_BRANCH" >&2; exit 1;; esac
+# Local dashboard to build from. Loopback only (default http://127.0.0.1:8055); a different
+# port lets a dry run (ATLAS_NO_PUSH=1) build from a second, worktree-local server.
+API="${ATLAS_API:-http://127.0.0.1:8055}"
+case "$API" in http://127.0.0.1:[0-9]*|http://localhost:[0-9]*) ;; *) echo "ATLAS_API must be loopback" >&2; exit 1;; esac
+export ATLAS_API="$API"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 # Never prompt under launchd: the deploy key has no passphrase and needs no agent.
 export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o IdentitiesOnly=yes"
@@ -45,15 +50,15 @@ if [ -n "${ATLAS_FROM_COMMIT:-}" ]; then
   echo "$(stamp) backfill from ${ATLAS_FROM_COMMIT} as ${DAY}"
 else
 # ---------------------------------------------------------------- 1. backend up (local only)
-if ! curl -sf --max-time 3 "http://127.0.0.1:8055/" >/dev/null; then
+if [ "$API" = "http://127.0.0.1:8055" ] && ! curl -sf --max-time 3 "$API/" >/dev/null; then
   echo "$(stamp) uvicorn down — restarting (bound to 127.0.0.1 only)"
   /usr/bin/screen -dmS singularity-atlas bash -lc "cd '$SRC' && exec uv run uvicorn singularity_atlas.api:app --host 127.0.0.1 --port 8055"
   for i in $(seq 1 15); do
     sleep 2
-    curl -sf --max-time 3 "http://127.0.0.1:8055/api/state" >/dev/null && break
+    curl -sf --max-time 3 "$API/api/state" >/dev/null && break
   done
 fi
-curl -sf --max-time 15 "http://127.0.0.1:8055/api/state" >/dev/null || {
+curl -sf --max-time 15 "$API/api/state" >/dev/null || {
   echo "$(stamp) FAIL: /api/state not ready" >&2; exit 1; }
 
 # ---------------------------------------------------------------- 2. build into a private temp dir
@@ -62,7 +67,7 @@ curl -sf --max-time 15 "http://127.0.0.1:8055/api/state" >/dev/null || {
 # Wait (max ~3 min) for it so the board doesn't show yesterday's brief. Read-only polling.
 TODAY_UTC=$(date -u '+%Y-%m-%d')
 for i in $(seq 1 36); do
-  BD=$(curl -sf --max-time 5 "http://127.0.0.1:8055/api/state" | python3 -c "import json,sys;print((json.load(sys.stdin).get('brief') or {}).get('date') or '')" 2>/dev/null || true)
+  BD=$(curl -sf --max-time 5 "$API/api/state" | python3 -c "import json,sys;print((json.load(sys.stdin).get('brief') or {}).get('date') or '')" 2>/dev/null || true)
   [ "$BD" = "$TODAY_UTC" ] && break
   sleep 5
 done
@@ -86,7 +91,7 @@ import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 OUT = Path(os.environ["BOARD_OUT"])
-URL = "http://127.0.0.1:8055/?demo=1"
+URL = os.environ["ATLAS_API"] + "/?demo=1"
 with sync_playwright() as p:
     browser = p.chromium.launch(
         channel="chrome", headless=True,
@@ -109,7 +114,7 @@ fi
 # ---------------------------------------------------------------- 2b. live app (static, backend-free)
 LIVE=0
 if [ -z "${ATLAS_FROM_COMMIT:-}" ] && [ -f "$SRC/scripts/build_live_site.py" ]; then
-  python3 "$SRC/scripts/build_live_site.py" "$BUILD/live"
+  python3 "$SRC/scripts/build_live_site.py" "$BUILD/live" --api "$API"
   LIVE=1
 fi
 
@@ -184,6 +189,11 @@ if mp.exists():                          # ADR 0015: every point links to an htt
 st = json.loads((root / "data/state.json").read_text())
 if (st.get("llm") or {}).get("preferred") or (st.get("llm") or {}).get("active"):
     bad.append("state.llm exposes a model name")
+ms = st.get("milestone")   # ADR 0016: whitelisted milestone only, never ledger internals
+if ms is not None:
+    extra = set(ms) - {"gate", "name", "first_confirmed", "status", "formula_version", "evidence_hash", "rule", "gates"}
+    if extra or ms.get("status") not in ("none", "confirmed", "under_review"):
+        bad.append(f"state.milestone unexpected fields/status: {sorted(extra)} {ms.get('status')}")
 if bad:
     print("\n".join(bad), file=sys.stderr); sys.exit(1)
 print("live data scan ok:", sum(1 for _ in root.rglob("*.json")), "json files")

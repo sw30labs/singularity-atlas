@@ -53,6 +53,13 @@ class TestEndpoints:
         assert d["si_baseline_days"] == config.SI_BASELINE_DAYS > 0
         assert set(d["vectors"].keys()) == set(d["signals"].keys())
 
+    def test_milestone(self, client):
+        d = client.get("/api/milestone").json()
+        assert d["status"] in ("none", "confirmed", "under_review")
+        assert d["rule"]["confirm_days"] == 3
+        assert client.get("/api/state").json()["milestone"]["status"] == d["status"]
+        assert "milestone" in client.get("/api/si").json()
+
     def test_si(self, client):
         d = client.get("/api/si").json()
         assert "current" in d and "history" in d and "epochs" in d

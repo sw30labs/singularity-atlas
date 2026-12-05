@@ -857,6 +857,26 @@ async function pollMath() {
   drawMath();
   if (location.hash === "#math" && $("#math-modal").classList.contains("hidden")) openMathModal();
 }
+// Permanent milestone beside the live SI (ADR 0016): highest confirmed gate + first date.
+function renderMilestone(m) {
+  const el = $("#si-milestone");
+  if (!el) return;
+  const status = (m && m.status) || "none";
+  el.dataset.status = status;
+  if (!m || m.gate == null) {
+    el.textContent = "MILESTONE · NONE YET";
+    return;
+  }
+  const review = status === "under_review" ? " · UNDER REVIEW" : "";
+  el.textContent = `MILESTONE ${m.gate}+ · SINCE ${m.first_confirmed || "—"}${review}`;
+  const r = m.rule || {};
+  el.title = `Highest confirmed gate: ${m.gate} (${m.name || ""}), first confirmed ${m.first_confirmed} UTC. ` +
+    `Rule: daily ${r.day_value || "median"} SI ≥ gate for ${r.confirm_days ?? 3} consecutive UTC days, ` +
+    `≥ ${r.min_vectors_above_floor ?? 4} of 8 vectors ≥ ${r.vector_floor ?? 20}, feeds healthy. ` +
+    `It stays unless explicitly un-latched with a logged reason.` +
+    (review ? " Feeds are unhealthy right now, so it is under review (not removed)." : "");
+}
+
 
 /* ---------------- polling ---------------- */
 
@@ -870,6 +890,7 @@ async function pollState() {
       if (quoteIdx === 0) renderQuote();
     }
     renderSI(STATE.si || {});
+    renderMilestone(STATE.milestone);
     renderSpark(STATE.si_history || []);
     renderVectors();
     renderBrief();

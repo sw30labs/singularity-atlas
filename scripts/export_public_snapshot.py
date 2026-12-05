@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -20,8 +21,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from singularity_atlas.math_chart import render_section  # noqa: E402  (stdlib-only module)
 DOCS = ROOT / "docs"
-STATE_URL = "http://127.0.0.1:8055/api/state"
-MATH_URL = "http://127.0.0.1:8055/api/math"
+_API = os.environ.get("ATLAS_API", "http://127.0.0.1:8055")
+if not _API.startswith(("http://127.0.0.1:", "http://localhost:")):
+    raise SystemExit("ATLAS_API must be loopback")
+STATE_URL = f"{_API}/api/state"
+MATH_URL = f"{_API}/api/math"
 ET = ZoneInfo("America/New_York")
 
 WIKI = "https://github.com/sw30labs/.github/wiki/singularity-atlas"
@@ -82,6 +86,13 @@ def public_ingest(li: dict | None) -> dict | None:
     return out
 
 
+def public_milestone(m) -> dict:
+    """ADR 0016 milestone for the slim snapshot: gate, date, status only."""
+    if not isinstance(m, dict) or m.get("status") not in ("none", "confirmed", "under_review"):
+        return {"gate": None, "status": "none"}
+    return {k: m.get(k) for k in ("gate", "name", "first_confirmed", "status")}
+
+
 def slim(state: dict) -> dict:
     si = state.get("si") or {}
     brief = state.get("brief") or {}
@@ -118,6 +129,7 @@ def slim(state: dict) -> dict:
         "epoch": (si.get("epoch") or {}).get("name"),
         "n_stories_24h": si.get("n_stories_24h"),
         "countdown": si.get("countdown"),
+        "milestone": public_milestone(state.get("milestone")),
         "vectors": vectors,
         "graph": state.get("graph"),
         "brief": {
@@ -178,6 +190,13 @@ def page(snap: dict, math: dict | None = None) -> str:
         )
     si = snap.get("si")
     si_s = f"{si:.1f}" if isinstance(si, (int, float)) else "—"
+    ms = snap.get("milestone") or {}
+    if ms.get("gate") is not None:
+        milestone_s = html.escape(f"Milestone {ms['gate']}+ ({ms.get('name') or ''}) · confirmed since "
+                                  f"{ms.get('first_confirmed')} UTC"
+                                  + (" · under review" if ms.get("status") == "under_review" else ""))
+    else:
+        milestone_s = "Milestone · none confirmed yet"
     brief = snap.get("brief") or {}
     model = html.escape(str(brief.get("model") or "heuristic"))
     brief_text = brief.get("text") or ""
@@ -224,6 +243,7 @@ def page(snap: dict, math: dict | None = None) -> str:
     main {{ max-width: 1080px; margin: 0 auto; padding: 0 1.5rem 4rem; }}
     .hero {{ display: grid; grid-template-columns: 180px 1fr; gap: 1.5rem; align-items: center; margin: 1.5rem 0 2rem; }}
     .si {{ font-family: var(--serif); font-size: 5rem; line-height: 0.9; color: var(--accent); }}
+    .milestone {{ font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.08em; color: var(--muted); margin-top: 0.6rem; }}
     .si small {{ display: block; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 0.4rem; }}
     .vecs {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.4rem 1rem; }}
     .vec {{ display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.92rem; }}
@@ -257,6 +277,7 @@ def page(snap: dict, math: dict | None = None) -> str:
     <div class="hero">
       <div>
         <div class="si">{si_s}<small>{html.escape(str(snap.get("epoch") or ""))} · /100</small></div>
+        <div class="milestone">{milestone_s}</div>
       </div>
       <div class="vecs">{''.join(chips)}</div>
     </div>
