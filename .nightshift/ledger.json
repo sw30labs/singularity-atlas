@@ -1,0 +1,40 @@
+{
+  "entries": [
+    {
+      "title": "Add feeds.feed_status(now, stale_after_h) classifying every configured feed as ok/stale/broken/never and expose it from /api/feeds; cover all four states offline",
+      "check_command": "test -f tests/test_feed_freshness.py && uv run pytest tests/test_feed_freshness.py -q",
+      "paths": [
+        "singularity_atlas/feeds.py",
+        "singularity_atlas/config.py",
+        "singularity_atlas/api.py",
+        "tests/test_feed_freshness.py"
+      ],
+      "check_hash": "5d6d6dc704a7",
+      "night": "night/2026-12-05",
+      "attempted": true,
+      "done": true,
+      "voided": false,
+      "void_reason": "",
+      "last_exit": 0,
+      "turns": 1,
+      "note": "landed turn 1"
+    },
+    {
+      "title": "Add read-only singularity_atlas/maintenance.py: group duplicate stories by normalized title and render a short markdown review brief with feed freshness, broken sources, duplicate groups, and per-story source links; cover it offline",
+      "check_command": "test -f tests/test_maintenance.py && uv run pytest tests/test_maintenance.py -q",
+      "paths": [
+        "singularity_atlas/maintenance.py",
+        "tests/test_maintenance.py"
+      ],
+      "check_hash": "164b92156333",
+      "night": "night/2026-12-05",
+      "attempted": true,
+      "done": true,
+      "voided": false,
+      "void_reason": "",
+      "last_exit": 0,
+      "turns": 1,
+      "note": "landed turn 2"
+    }
+  ]
+}
