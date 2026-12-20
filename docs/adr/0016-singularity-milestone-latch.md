@@ -1,6 +1,6 @@
 # 0016. Singularity milestone latch: a permanent, evidence-backed gate beside the live index
 
-- **Status:** Accepted
+- **Status:** Accepted; the 3-day confirmation window is superseded by [ADR 0017](0017-milestone-daily-median-peak.md)
 - **Date:** 2026-12-05
 - **Relates to:** [ADR 0006](0006-transparent-heuristic-singularity-index.md) (the live index, unchanged), assumption [A-008](../assumptions.md) (uncalibrated thresholds)
 

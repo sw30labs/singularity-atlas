@@ -1,11 +1,12 @@
-"""Singularity milestone latch (ADR 0016).
+"""Singularity milestone latch (ADR 0016, rule revised by ADR 0017).
 
 The live Singularity Index (scoring.compute_si, ADR 0006) is a fresh 24 h reading and
 is left exactly as it is. Beside it we keep a *milestone*: the highest epoch gate
-(34 / 67 / 100) the index has held for long enough, on healthy data, to count as
-reached. Once confirmed it stays, with its first-confirmed UTC date.
+(34 / 67 / 100) a complete UTC day's median SI has reached on healthy, broad data.
+Once latched it stays, with its first-latched UTC date, and only rises.
 
-A gate g is confirmed on the third of CONFIRM_DAYS consecutive, complete UTC days where
+A gate g latches on the FIRST complete UTC day (ADR 0017: no multi-day confirmation
+window) where
     - the day's value (the MEDIAN of that day's SI snapshots) is >= g,
     - at least MIN_VECTORS_ABOVE_FLOOR of the 8 vectors have a daily-median score
       >= VECTOR_FLOOR (no single-vector spikes),
@@ -15,7 +16,7 @@ A gate g is confirmed on the third of CONFIRM_DAYS consecutive, complete UTC day
       configured feeds fetching OK is >= FEED_OK_MIN.
 
 The ledger (data/si_milestones.jsonl) is append-only. Records:
-    latch         a gate confirmed (formula version, the three days, evidence hashes)
+    latch         a gate latched (formula version, the qualifying day, evidence hash)
     unlatch       explicit, logged: reason code + evidence + actor + timestamp
     review_open   feeds unhealthy / SI history stale: milestone shown "under review"
     review_close  health back; the milestone is "confirmed" again
@@ -37,13 +38,13 @@ import hashlib
 import json
 import statistics
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import config
 
 GATES = (34, 67, 100)
-CONFIRM_DAYS = 3
+CONFIRM_DAYS = 1                    # ADR 0017: first qualifying day latches (no streak)
 VECTOR_FLOOR = 20.0
 MIN_VECTORS_ABOVE_FLOOR = 4
 MIN_SNAPSHOTS_PER_DAY = 48          # 96 at the 15-min cadence; >= half a day of ingest
@@ -51,7 +52,7 @@ MIN_STORIES_MEDIAN = 30             # below this the 24 h window is a thin news 
 FEED_OK_MIN = 0.75                  # share of configured feeds fetching OK
 FEED_FRESH_H = 2                    # a feed's last fetch must be this recent to count
 REVIEW_STALE_H = 6                  # no SI snapshot for this long -> under review
-LATCH_RULE_VERSION = "latch-1"
+LATCH_RULE_VERSION = "peak-1"
 UNLATCH_REASONS = ("falsified", "source_gone", "metric_superseded", "operator_judgment")
 ACTOR = "atlas-latch"
 _INCREMENTAL_ROWS = 1500            # ~15 days at the 15-min cadence
@@ -183,20 +184,12 @@ def day_qualifies(day: dict, gate: int) -> bool:
 
 
 def find_confirmation(days: list[dict], gate: int, after: str | None = None) -> list[dict] | None:
-    """First run of CONFIRM_DAYS consecutive calendar days that qualify (days > after)."""
-    streak: list[dict] = []
+    """First complete UTC day that qualifies for the gate (single-day rule, days > after)."""
     for d in days:
         if after and d["day"] <= after:
             continue
         if day_qualifies(d, gate):
-            if streak and date.fromisoformat(d["day"]) - date.fromisoformat(streak[-1]["day"]) == timedelta(days=1):
-                streak.append(d)
-            else:
-                streak = [d]
-            if len(streak) >= CONFIRM_DAYS:
-                return streak[-CONFIRM_DAYS:]
-        else:
-            streak = []
+            return [d]
     return None
 
 
@@ -248,21 +241,21 @@ def evaluate(events: list[dict], days: list[dict], now: datetime, mode: str = "l
         g = gs["gate"]
         if gs["status"] == "latched":
             continue
-        streak = find_confirmation(days, g, after=gs.get("unlatched_day"))
-        if not streak:
+        qualifying = find_confirmation(days, g, after=gs.get("unlatched_day"))
+        if not qualifying:
             continue
-        first = streak[-1]["day"]
+        first = qualifying[-1]["day"]
         eid = _sha(_canon({"event": "latch", "gate": g, "first_confirmed": first, "fv": fv}))[:16]
         if eid in seen:
             continue
         ev_days = [{k: d[k] for k in ("day", "n_snapshots", "si_median", "vectors_above_floor",
                                       "stories_median", "feed_source", "feed_ok_median",
-                                      "evidence_hash", "first_ts", "last_ts")} for d in streak]
+                                      "evidence_hash", "first_ts", "last_ts")} for d in qualifying]
         new.append({
             "id": eid, "event": "latch", "gate": g, "name": gate_name(g),
-            "first_confirmed": first, "streak_start": streak[0]["day"],
+            "first_confirmed": first, "streak_start": qualifying[0]["day"],
             "formula_version": fv, "rule": thresholds(), "mode": mode,
-            "evidence": {"days": ev_days, "hash": _sha("".join(d["evidence_hash"] for d in streak))},
+            "evidence": {"days": ev_days, "hash": _sha("".join(d["evidence_hash"] for d in qualifying))},
             "actor": ACTOR, "ts": now.isoformat(),
         })
         seen.add(eid)
@@ -385,24 +378,19 @@ def replay(history_path: Path, now: datetime | None = None) -> dict:
     days = summarize_days(hist, None, now)
     events = evaluate([], days, now, mode="replay")
     near = {}
+    peak = max(days, key=lambda d: d["si_median"], default=None)
     for g in GATES:
-        best, run = [], []
-        for d in days:
-            if day_qualifies(d, g) and run and \
-               date.fromisoformat(d["day"]) - date.fromisoformat(run[-1]["day"]) == timedelta(days=1):
-                run.append(d)
-            elif day_qualifies(d, g):
-                run = [d]
-            else:
-                run = []
-            if len(run) > len(best):
-                best = list(run)
-        near[g] = {"longest_streak": len(best), "days": [d["day"] for d in best],
+        first = next((d for d in days if day_qualifies(d, g)), None)
+        near[g] = {"first_qualifying_day": first["day"] if first else None,
+                   "first_qualifying_median": first["si_median"] if first else None,
                    "days_median_ge_gate": sum(1 for d in days if d["si_median"] >= g),
                    "days_qualifying": sum(1 for d in days if day_qualifies(d, g))}
     return {"snapshots": len(hist), "days": len(days), "formula_version": formula_version(),
             "rule": thresholds(), "events": events, "state": public_view(fold(events)),
-            "per_gate": near, "day_table": days}
+            "per_gate": near,
+            "peak_daily_median": ({"day": peak["day"], "si_median": peak["si_median"]}
+                                  if peak else None),
+            "day_table": days}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -445,11 +433,14 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(r, indent=1))
         else:
             print(f"{r['snapshots']} snapshots, {r['days']} complete UTC days, {r['formula_version']}")
+            peak = r.get("peak_daily_median")
+            if peak:
+                print(f"peak daily median: {peak['si_median']} on {peak['day']}")
             for g, n in r["per_gate"].items():
                 ev = next((e for e in r["events"] if e["gate"] == g), None)
-                print(f"gate {g}: " + (f"LATCHED {ev['first_confirmed']} (streak from {ev['streak_start']})"
+                print(f"gate {g}: " + (f"LATCHED {ev['first_confirmed']} (day median {n['first_qualifying_median']})"
                                        if ev else "not latched")
-                      + f"; longest qualifying streak {n['longest_streak']} {n['days']}"
+                      + f"; first qualifying day {n['first_qualifying_day']}"
                       + f"; days median>=gate {n['days_median_ge_gate']}, qualifying {n['days_qualifying']}")
     elif a.cmd == "unlatch":
         print(json.dumps(unlatch(a.gate, a.reason, a.evidence, a.actor), indent=1))

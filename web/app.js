@@ -873,7 +873,7 @@ function renderMilestone(m) {
   el.textContent = `MILESTONE ${m.gate}+ · SINCE ${m.first_confirmed || "—"}${review}`;
   const r = m.rule || {};
   el.title = `Highest confirmed gate: ${m.gate} (${m.name || ""}), first confirmed ${m.first_confirmed} UTC. ` +
-    `Rule: daily ${r.day_value || "median"} SI ≥ gate for ${r.confirm_days ?? 3} consecutive UTC days, ` +
+    `Rule: a complete UTC day's median SI ≥ gate (the first qualifying day latches it; no multi-day wait), ` +
     `≥ ${r.min_vectors_above_floor ?? 4} of 8 vectors ≥ ${r.vector_floor ?? 20}, feeds healthy. ` +
     `It stays unless explicitly un-latched with a logged reason.` +
     (review ? " Feeds are unhealthy right now, so it is under review (not removed)." : "");

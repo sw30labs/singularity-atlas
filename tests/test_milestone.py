@@ -1,4 +1,4 @@
-"""Singularity milestone latch (ADR 0016). Offline: synthetic si_history only."""
+"""Singularity milestone latch (ADR 0016, rule revised by ADR 0017). Offline: synthetic si_history only."""
 
 from __future__ import annotations
 
@@ -59,67 +59,67 @@ class TestDaySummary:
 
 
 class TestLatching:
-    def test_latches_after_three_days(self):
-        new = run(hist(day(0, 50), day(1, 50), day(2, 50)))
-        assert [(e["gate"], e["first_confirmed"], e["streak_start"]) for e in new] == [(34, "2026-11-03", "2026-11-01")]
+    def test_latches_on_first_qualifying_day(self):
+        new = run(hist(day(0, 50)))
+        assert [(e["gate"], e["first_confirmed"], e["streak_start"]) for e in new] == [(34, "2026-11-01", "2026-11-01")]
         e = new[0]
         assert e["formula_version"] == milestone.formula_version()
-        assert len(e["evidence"]["days"]) == 3 and len(e["evidence"]["hash"]) == 64
+        assert len(e["evidence"]["days"]) == 1 and len(e["evidence"]["hash"]) == 64
 
-    def test_two_days_not_enough(self):
-        assert run(hist(day(0, 80), day(1, 80))) == []
-
-    def test_gap_breaks_streak(self):
-        assert run(hist(day(0, 80), day(1, 80), day(3, 80))) == []
-
-    def test_dip_breaks_streak(self):
-        assert run(hist(day(0, 80), day(1, 20), day(2, 80), day(3, 80))) == []
-
-    def test_all_gates_at_100(self):
-        new = run(hist(day(0, 100), day(1, 100), day(2, 100)))
+    def test_single_day_is_enough_for_every_gate(self):
+        new = run(hist(day(0, 100)))
         assert sorted(e["gate"] for e in new) == [34, 67, 100]
         st = milestone.fold(new)
-        assert st["gate"] == 100 and st["status"] == "confirmed"
+        assert st["gate"] == 100 and st["status"] == "confirmed" and st["first_confirmed"] == "2026-11-01"
+
+    def test_intraday_spike_does_not_latch(self):
+        d = day(0, 20.0)
+        d[10]["si"] = 100.0                     # one spiky snapshot, median stays 20
+        assert run(d) == []
+
+    def test_later_qualifying_day_latches_with_its_date(self):
+        new = run(hist(day(0, 20), day(1, 80)))
+        assert sorted((e["gate"], e["first_confirmed"]) for e in new) == [(34, "2026-11-02"), (67, "2026-11-02")]
 
     def test_no_latch_on_thin_days_few_stories(self):
-        assert run(hist(*(day(i, 70, stories=12) for i in range(4)))) == []
+        assert run(day(0, 70, stories=12)) == []
 
     def test_no_latch_when_few_vectors_above_floor(self):
-        assert run(hist(*(day(i, 70, n_vec_hot=3) for i in range(4)))) == []
+        assert run(day(0, 70, n_vec_hot=3)) == []
 
     def test_no_latch_on_low_coverage(self):
-        assert run(hist(*(day(i, 70, n=20) for i in range(4)))) == []
+        assert run(day(0, 70, n=20)) == []
 
     def test_no_latch_on_unhealthy_feeds(self):
-        h = hist(*(day(i, 70) for i in range(3)))
-        obs = {f"2026-11-0{i + 1}": [0.4] * 10 for i in range(3)}
+        h = day(0, 70)
+        obs = {"2026-11-01": [0.4] * 10}
         assert run(h, feed_obs=obs) == []
-        ok = {f"2026-11-0{i + 1}": [0.9] * 10 for i in range(3)}
+        ok = {"2026-11-01": [0.9] * 10}
         assert {e["gate"] for e in run(h, feed_obs=ok)} == {34, 67}
 
 
 class TestMonotonic:
     def test_quiet_days_never_unlatch(self):
-        ev = run(hist(day(0, 70), day(1, 70), day(2, 70)))
+        ev = run(hist(day(0, 70)))
         assert milestone.fold(ev)["gate"] == 67
-        quiet = hist(day(0, 70), day(1, 70), day(2, 70), *(day(i, 5, stories=3) for i in range(3, 20)))
+        quiet = hist(day(0, 70), *(day(i, 5, stories=3) for i in range(1, 20)))
         more = run(quiet, events=ev)
         assert more == []
         assert milestone.fold(ev + more)["gate"] == 67
 
     def test_highest_gate_only_rises(self):
-        ev = run(hist(day(0, 50), day(1, 50), day(2, 50)))
+        ev = run(hist(day(0, 50)))
         assert milestone.fold(ev)["gate"] == 34
-        h2 = hist(day(0, 50), day(1, 50), day(2, 50), day(5, 70), day(6, 70), day(7, 70))
+        h2 = hist(day(0, 50), day(5, 70))
         ev2 = ev + run(h2, events=ev)
         st = milestone.fold(ev2)
-        assert st["gate"] == 67 and st["first_confirmed"] == "2026-11-08"
-        assert next(g for g in st["gates"] if g["gate"] == 34)["first_confirmed"] == "2026-11-03"
+        assert st["gate"] == 67 and st["first_confirmed"] == "2026-11-06"
+        assert next(g for g in st["gates"] if g["gate"] == 34)["first_confirmed"] == "2026-11-01"
 
 
 class TestUnlatch:
     def setup_method(self):
-        self.ev = run(hist(day(0, 70), day(1, 70), day(2, 70)))
+        self.ev = run(hist(day(0, 70)))
 
     def test_requires_reason_code(self):
         with pytest.raises(ValueError):
@@ -144,19 +144,19 @@ class TestUnlatch:
         assert next(g for g in st["gates"] if g["gate"] == 67)["reason"] == "metric_superseded"
 
     def test_relatch_only_from_days_after_unlatch(self):
-        u = milestone.make_unlatch(self.ev, 67, "falsified", "dup feed", "Nic", now=now_after(2))
-        h = hist(day(0, 70), day(1, 70), day(2, 70))
-        assert run(h, events=self.ev + [u], now=now_after(4)) == []      # same days can't re-latch it
-        h2 = h + hist(day(4, 70), day(5, 70), day(6, 70))
+        u = milestone.make_unlatch(self.ev, 67, "falsified", "dup feed", "Nic", now=now_after(0))
+        h = hist(day(0, 70))
+        assert run(h, events=self.ev + [u], now=now_after(4)) == []      # same day can't re-latch it
+        h2 = h + hist(day(4, 70))
         again = run(h2, events=self.ev + [u])
-        assert [(e["gate"], e["first_confirmed"]) for e in again] == [(67, "2026-11-07")]
+        assert [(e["gate"], e["first_confirmed"]) for e in again] == [(67, "2026-11-05")]
 
 
 class TestReview:
     def test_missing_feeds_open_review_not_unlatch(self):
-        h = hist(day(0, 70), day(1, 70), day(2, 70))
+        h = hist(day(0, 70))
         ev = run(h)
-        now = T0 + timedelta(days=2, hours=23)
+        now = T0 + timedelta(hours=23)
         rv = milestone.review_transition(milestone.fold(ev), h, 0.4, now)
         assert rv["event"] == "review_open"
         st = milestone.fold(ev + [rv])
@@ -166,9 +166,9 @@ class TestReview:
         assert milestone.fold(ev + [rv, close])["status"] == "confirmed"
 
     def test_stale_history_opens_review(self):
-        h = hist(day(0, 70), day(1, 70), day(2, 70))
+        h = hist(day(0, 70))
         ev = run(h)
-        rv = milestone.review_transition(milestone.fold(ev), h, 0.9, now_after(2) + timedelta(hours=8))
+        rv = milestone.review_transition(milestone.fold(ev), h, 0.9, now_after(0) + timedelta(hours=8))
         assert rv and rv["event"] == "review_open"
 
     def test_no_review_without_latch(self):
@@ -187,7 +187,7 @@ class TestLiveLedger:
         self._write_history(hist(day(0, 70), day(1, 70), day(2, 70), day(3, 70, n=4)))
         now = T0 + timedelta(days=3, minutes=50)
         a = milestone.update_live(self._health(now), now=now)
-        assert a["gate"] == 67 and a["first_confirmed"] == "2026-11-03"
+        assert a["gate"] == 67 and a["first_confirmed"] == "2026-11-01"
         lines1 = config.SI_MILESTONES_FILE.read_text().splitlines()
         for _ in range(3):                                      # replays add nothing
             milestone.update_live(self._health(now), now=now)
@@ -237,7 +237,7 @@ class TestUnchangedSI:
     def test_public_view_shape(self):
         v = milestone.public_view(milestone.fold([]))
         assert v["status"] == "none" and v["gate"] is None
-        assert v["rule"]["confirm_days"] == 3 and v["rule"]["day_value"] == "median"
+        assert v["rule"]["confirm_days"] == 1 and v["rule"]["day_value"] == "median"
 
 
 class TestPublicOutput:
@@ -251,7 +251,7 @@ class TestPublicOutput:
         return mod
 
     def _latched_view(self):
-        ev = run(hist(day(0, 70), day(1, 70), day(2, 70)))
+        ev = run(hist(day(0, 70)))
         u = milestone.make_unlatch(ev, 67, "falsified", "secret evidence text", "Nic", now=now_after(3))
         return milestone.public_view(milestone.fold(ev + [u]))
 
@@ -279,7 +279,7 @@ class TestPublishFallback:
             store.append_si(s)
         assert milestone.main(["sync"]) == 0
         view = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-        assert view["gate"] == 34 and view["first_confirmed"] == "2026-11-03"
+        assert view["gate"] == 34 and view["first_confirmed"] == "2026-11-01"
         f = tmp_path / "m.json"
         f.write_text(json.dumps(view))
         monkeypatch.setenv("ATLAS_MILESTONE_FILE", str(f))

@@ -56,7 +56,7 @@ class TestEndpoints:
     def test_milestone(self, client):
         d = client.get("/api/milestone").json()
         assert d["status"] in ("none", "confirmed", "under_review")
-        assert d["rule"]["confirm_days"] == 3
+        assert d["rule"]["confirm_days"] == 1
         assert client.get("/api/state").json()["milestone"]["status"] == d["status"]
         assert "milestone" in client.get("/api/si").json()
 
