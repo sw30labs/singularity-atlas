@@ -133,7 +133,19 @@ class TestFallbackBrief:
         assert "# Welcome to" in text
         assert "42.0/100" in text
         assert "[Thing happened](https://x.com/a)" in text
+        assert "100 days to 2045-01-01" in text
         assert "heuristic" in text.lower()
+
+    def test_singularity_uses_since_date_not_countdown(self, monkeypatch):
+        monkeypatch.setattr(pipeline.milestone, "current",
+                            lambda: {"gate": 67, "first_confirmed": "2026-09-17"})
+        stories = [{"title": "Thing happened", "url": "https://x.com/a",
+                    "source_label": "Test", "vectors": {}}]
+        si = {"si": 71.5, "epoch": {"index": 2, "name": "Singularity"},
+              "countdown": {"days": 6586, "target": "2045-01-01"}, "n_stories_24h": 7}
+        text = pipeline._fallback_brief(stories, si)
+        assert "In the Singularity since 2026-09-17." in text
+        assert "days to 2045" not in text
 
 
 class TestBriefRefreshLogic:

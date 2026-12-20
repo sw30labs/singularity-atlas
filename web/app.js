@@ -48,10 +48,15 @@ function syncBriefIndex(text) {
   const head = `The Singularity Index reads **${Number(si.si).toFixed(1)}/100** — ${epoch}.`;
   const days = si.countdown && si.countdown.days;
   const target = si.countdown && si.countdown.target;
-  const full = (days != null && target && si.n_stories_24h != null)
-    ? `${head} ${days} days to ${target}. ${si.n_stories_24h} signals crossed the wire in the last cycle.`
+  const since = STATE?.milestone?.first_confirmed;
+  const singular = (si.epoch?.index ?? 0) === 2;
+  const tail = singular
+    ? (since ? `In the Singularity since ${since}.` : "")
+    : (days != null && target ? `${days} days to ${target}.` : "");
+  const full = (tail && si.n_stories_24h != null)
+    ? `${head} ${tail} ${si.n_stories_24h} signals crossed the wire in the last cycle.`
     : head;
-  const stats = /The Singularity Index reads \*\*[\d.]+\/100\*\* — [^.]+?\. \d+ days to [\d-]+\. \d+ signals crossed the wire in the last cycle\./;
+  const stats = /The Singularity Index reads \*\*[\d.]+\/100\*\* — [^.]+?\. (?:\d+ days to [\d-]+|In the Singularity since [\d-]+)\. \d+ signals crossed the wire in the last cycle\./;
   if (stats.test(text)) return text.replace(stats, full);
   return text.replace(
     /The Singularity Index reads \*\*[\d.]+\/100\*\* — [^.]+?\./,
@@ -111,7 +116,10 @@ function renderSI(si) {
   const pct = idx === 0 ? v / 34 / 3 : idx === 1 ? (1 + (v - 34) / 33) / 3 : (2 + (v - 67) / 33) / 3;
   $("#epoch-marker").style.left = `${Math.min(99, Math.max(1, pct * 100))}%`;
   $("#epoch-name").textContent = si.epoch?.name ?? "—";
-  $("#countdown").textContent = `${(si.countdown?.days ?? 0).toLocaleString()} days to 2045`;
+  const since = STATE?.milestone?.first_confirmed;
+  $("#countdown").textContent = (si.epoch?.index ?? 0) === 2
+    ? (since ? `since ${since}` : "reached")
+    : `${(si.countdown?.days ?? 0).toLocaleString()} days to 2045`;
 }
 
 function renderSpark(history) {

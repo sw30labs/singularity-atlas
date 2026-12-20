@@ -230,15 +230,29 @@ short aphoristic kicker. Never use bullet lists. Never mention that you are an A
 Cite sources as markdown links on the key noun phrase. Present tense. Comma splices allowed."""
 
 
+def _singularity_since() -> str | None:
+    """Gate-67 first_confirmed date from the milestone ledger, if any (ADR 0018)."""
+    try:
+        m = milestone.current()
+    except Exception:
+        return None
+    if not isinstance(m, dict) or not m.get("gate"):
+        return None
+    return m.get("first_confirmed")
+
+
 def _brief_prompt(stories: list[dict], si: dict) -> str:
     lines = []
     for st in stories:
         vecs = ",".join((st.get("vectors") or {}).keys())
         lines.append(f"- [{st['title']}]({st.get('url', '')}) — {st.get('source_label', '')}"
                      f" — vectors: {vecs} — {(st.get('summary') or '')[:220]}")
+    epoch = si["epoch"]
+    since = _singularity_since() if (epoch.get("index") == 2 or epoch.get("name") == "Singularity") else None
+    epoch_note = f"{epoch['name']}, since {since}" if since else epoch["name"]
     return (
         f"Today is {datetime.now(timezone.utc):%B %d, %Y}. "
-        f"The Singularity Index reads {si['si']}/100 ({si['epoch']['name']}).\n\n"
+        f"The Singularity Index reads {si['si']}/100 ({epoch_note}).\n\n"
         f"Today's signals (highest salience first):\n" + "\n".join(lines) +
         "\n\nWrite today's edition: 4-6 paragraphs, markdown links on the key claims. "
         "Open with a one-sentence thesis about what today means. Title the edition "
@@ -250,9 +264,15 @@ def _fallback_brief(stories: list[dict], si: dict) -> str:
     """Extractive brief when no LLM is available."""
     today = datetime.now(timezone.utc)
     parts = [f"# Welcome to {today:%B %d, %Y}".replace(" 0", " ")]
+    epoch = si.get("epoch") or {}
+    if epoch.get("index") == 2 or epoch.get("name") == "Singularity":
+        since = _singularity_since()
+        status = f"In the Singularity since {since}. " if since else ""
+    else:
+        status = f"{si['countdown']['days']} days to {si['countdown']['target']}. "
     parts.append(
-        f"The Singularity Index reads **{si['si']}/100** — {si['epoch']['name']}. "
-        f"{si['countdown']['days']} days to {si['countdown']['target']}. "
+        f"The Singularity Index reads **{si['si']}/100** — {epoch.get('name', '')}. "
+        f"{status}"
         f"{si['n_stories_24h']} signals crossed the wire in the last cycle."
     )
     for st in stories[:10]:
