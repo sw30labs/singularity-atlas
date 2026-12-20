@@ -186,7 +186,7 @@ body::after {
 
 #layout {
   flex: 1; display: grid;
-  grid-template-columns: 322px 1fr 380px;
+  grid-template-columns: clamp(340px, 15vw, 400px) 1fr clamp(400px, 18vw, 500px);
   min-height: 0;
 }
 
