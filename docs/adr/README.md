@@ -22,7 +22,8 @@ Format: Title, Status, Context, Decision, Consequences (positive/negative), Alte
 | [0014](0014-offline-unit-tests-optional-integration.md) | Offline unit tests; Neo4j/corpus tests skip when unavailable | Accepted (retrospective) |
 | [0015](0015-math-problems-solved-feeds-and-chart.md) | Math problems solved: Erdős / Epoch open problems / FrontierMath feeds, grounded step-line chart on a year axis | Proposed |
 | [0016](0016-singularity-milestone-latch.md) | Singularity milestone latch: highest epoch gate held 3 UTC days on healthy, broad data; append-only ledger; explicit un-latch only | Accepted; confirmation window superseded by 0017 |
-| [0017](0017-milestone-daily-median-peak.md) | Milestone latch: single-day daily-median high-water mark (removes the 3-day confirmation window) | Accepted |
+| [0017](0017-milestone-daily-median-peak.md) | Milestone latch: single-day daily-median high-water mark (removes the 3-day confirmation window) | Accepted; live-SI-unchanged clause superseded by 0018 |
+| [0018](0018-index-floor-daily-median-high-water-mark.md) | Index floor: the SI keeps the all-time daily-median high-water mark | Accepted |
 
 ## Scope and limits of this review
 

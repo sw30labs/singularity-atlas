@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -108,3 +109,43 @@ class TestComputeSI:
     def test_weights_sum_to_one(self):
         total = sum(m["weight"] for m in config.VECTORS.values())
         assert total == pytest.approx(1.0)
+
+
+class TestIndexFloor:
+    def _patch_store(self, monkeypatch, stories, conv=None):
+        monkeypatch.setattr(scoring.store, "recent_stories", lambda **k: stories)
+        monkeypatch.setattr(scoring.store, "convergence", lambda **k: conv or [])
+
+    def _write_history(self, lines):
+        config.SI_HISTORY_FILE.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+
+    def _yesterday(self):
+        now = datetime.now(timezone.utc)
+        return (now - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def test_floor_is_peak_daily_median_of_complete_days(self, monkeypatch):
+        y = self._yesterday()
+        self._write_history([
+            {"ts": (y + timedelta(hours=0)).isoformat(), "si": 70.0},
+            {"ts": (y + timedelta(hours=12)).isoformat(), "si": 71.5},
+            {"ts": (y + timedelta(hours=23)).isoformat(), "si": 72.0},
+        ])
+        self._patch_store(monkeypatch, stories=[])
+        si = scoring.compute_si()
+        assert si["si"] == 71.5 and si["epoch"]["index"] == 2
+
+    def test_live_value_above_floor_wins(self, monkeypatch):
+        y = self._yesterday()
+        self._write_history([{"ts": y.isoformat(), "si": 40.0}])
+        stories = [_story({v: 1.0}, salience=50.0)
+                   for v in config.VECTOR_NAMES for _ in range(100)]
+        self._patch_store(monkeypatch, stories=stories)
+        si = scoring.compute_si()
+        assert si["si"] == pytest.approx(99.2, abs=0.05) and si["si"] > 40.0
+
+    def test_today_does_not_count_toward_floor(self, monkeypatch):
+        start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        self._write_history([{"ts": (start + timedelta(minutes=i)).isoformat(), "si": 90.0}
+                             for i in range(3)])
+        self._patch_store(monkeypatch, stories=[])
+        assert scoring.compute_si()["si"] == 0.0

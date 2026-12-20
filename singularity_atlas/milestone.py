@@ -365,16 +365,35 @@ def unlatch(gate: int, reason: str, evidence: str, actor: str, now: datetime | N
     return ev
 
 
+def peak_daily_median(history: list[dict] | None = None,
+                      now: datetime | None = None) -> dict | None:
+    """Highest complete-UTC-day median SI in history (the ADR 0018 index floor)."""
+    now = now or datetime.now(timezone.utc)
+    if history is None:
+        history = _read_history(config.SI_HISTORY_FILE)
+    days = summarize_days(history, None, now)
+    best = max(days, key=lambda d: d["si_median"], default=None)
+    return {"si": best["si_median"], "day": best["day"]} if best else None
+
+
+def _read_history(path: Path) -> list[dict]:
+    hist = []
+    try:
+        with Path(path).open() as f:
+            for line in f:
+                try:
+                    hist.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+    except OSError:
+        return []
+    return hist
+
+
 def replay(history_path: Path, now: datetime | None = None) -> dict:
     """Read-only replay of a si_history.jsonl from an empty ledger."""
     now = now or datetime.now(timezone.utc)
-    hist = []
-    with Path(history_path).open() as f:
-        for line in f:
-            try:
-                hist.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
+    hist = _read_history(history_path)
     days = summarize_days(hist, None, now)
     events = evaluate([], days, now, mode="replay")
     near = {}

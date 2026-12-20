@@ -9,7 +9,9 @@ Per vector v:
     score_v = 100 * raw_v / (raw_v + K)          (bounded, explainable; K=8)
     + convergence bonus: entities crossing ≥2 vectors add heat to the composite.
 
-SI = weighted mean of vector scores (weights in config.VECTORS).
+SI = weighted mean of vector scores (weights in config.VECTORS), floored at the
+all-time daily-median high-water mark (ADR 0018) so the index keeps the highest
+level reached and only rises.
 
 The epoch dial maps SI onto Stross's three parts, and the calendar onto
 Kurzweil's 2045. Everything here is a heuristic — transparent by design.
@@ -44,6 +46,16 @@ def countdown() -> dict:
             "target": target.date().isoformat()}
 
 
+def _si_floor(now: datetime) -> float:
+    """All-time daily-median high-water mark (ADR 0018); 0 until one complete UTC day exists."""
+    from . import milestone
+    try:
+        peak = milestone.peak_daily_median(now=now)
+    except Exception:
+        return 0.0
+    return float(peak["si"]) if peak else 0.0
+
+
 def compute_si() -> dict:
     stories = store.recent_stories(hours=24, limit=2000)
     per_vector: dict[str, float] = {v: 0.0 for v in config.VECTOR_NAMES}
@@ -75,10 +87,12 @@ def compute_si() -> dict:
     composite = min(100.0, composite)
 
     now = datetime.now(timezone.utc)
+    # ADR 0018: the index keeps the highest daily-median level ever reached.
+    effective = max(composite, _si_floor(now))
     snapshot = {
         "ts": now.isoformat(),
-        "si": round(composite, 1),
-        "epoch": _epoch(composite),
+        "si": round(effective, 1),
+        "epoch": _epoch(effective),
         "countdown": countdown(),
         "vectors": vector_scores,
         "convergent_entities": sorted(conv_names),

@@ -1,6 +1,6 @@
 # 0017. Milestone latch: single-day daily-median high-water mark
 
-- **Status:** Accepted
+- **Status:** Accepted; the live-SI-unchanged clause is superseded by [ADR 0018](0018-index-floor-daily-median-high-water-mark.md)
 - **Date:** 2026-12-20
 - **Relates to:** [ADR 0016](0016-singularity-milestone-latch.md) (rule revised here), [ADR 0006](0006-transparent-heuristic-singularity-index.md) (the live index, unchanged), assumption [A-008](../assumptions.md)
 
