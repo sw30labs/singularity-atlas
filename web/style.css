@@ -123,8 +123,10 @@ body::after {
 .gh-text small { font-size: 8px; letter-spacing: 1px; opacity: .75; }
 
 .aineko {
-  width: 36px; color: var(--text-dim); text-align: center;
+  position: relative;
+  width: 36px; color: var(--text-dim); text-align: center; cursor: pointer;
 }
+body.aineko-laced #aineko { z-index: 120; }
 .aineko svg { display: block; width: 28px; height: 28px; margin: 0 auto; }
 .aineko .watch-eyes { display: none; }
 .aineko.watching .idle-eyes { display: none; }
@@ -137,10 +139,24 @@ body::after {
   transform-origin: 6px 16px;
   animation: aineko-tail 1.4s ease-in-out infinite;
 }
-.aineko .track-eyes { display: none; }
+.aineko .track-eyes,
+.aineko .blink-eyes,
+.aineko .lace-eyes { display: none; }
 .aineko.tracking .idle-eyes,
 .aineko.tracking .watch-eyes { display: none; }
 .aineko.tracking .track-eyes { display: block; }
+.aineko.blinking .idle-eyes,
+.aineko.blinking .watch-eyes,
+.aineko.blinking .track-eyes,
+.aineko.blinking .lace-eyes { display: none; }
+.aineko.blinking .blink-eyes { display: block; }
+.aineko.laced { color: #ffb000; }
+.aineko.laced .idle-eyes,
+.aineko.laced .watch-eyes,
+.aineko.laced .track-eyes,
+.aineko.laced .blink-eyes { display: none; }
+.aineko.laced .lace-eyes { display: block; }
+.aineko.laced .lace-eyes circle { filter: drop-shadow(0 0 3px #ff6a00); }
 .aineko-line {
   position: absolute;
   right: 0;
@@ -166,6 +182,7 @@ body::after {
   .aineko.tracking .track-eyes { display: none; }
   .aineko.tracking.watching .watch-eyes { display: block; }
   .aineko.tracking:not(.watching) .idle-eyes { display: block; }
+  .aineko-view.scanning .aineko-scan { animation: none; opacity: 0; }
 }
 @media (max-width: 1024px) {
   /* Hang under the clock. Do not grow the clock: on a shared row it
@@ -437,4 +454,83 @@ body.demo #ticker { animation-duration: 48s; }
   .math-modal-box { width: 100%; min-height: 100%; border: 0; }
   .math-close { font-size: 28px; min-width: 44px; min-height: 44px; }
   .math-tip { max-width: calc(100vw - 40px); }
+}
+
+/* ---------------- Aineko View (inactive = no layout impact) ---------------- */
+.aineko-view {
+  position: fixed; inset: 0; z-index: 110;
+  display: flex; align-items: center; justify-content: center;
+  padding: 3vh 3vw;
+  background: rgba(2, 4, 8, 0.72);
+  backdrop-filter: blur(8px);
+}
+.aineko-view.hidden, .aineko-view[hidden] { display: none; }
+.aineko-scan {
+  pointer-events: none; position: absolute; inset: 0; opacity: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,176,0,0.08) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, transparent, rgba(255,59,31,0.12), transparent);
+}
+.aineko-view.scanning .aineko-scan { animation: aineko-scan 0.78s ease-out; }
+.aineko-view.scanning .aineko-hud { animation: aineko-glitch 0.78s steps(2, end); }
+@keyframes aineko-scan {
+  0% { opacity: 0.95; transform: translateY(-8%); }
+  100% { opacity: 0; transform: translateY(8%); }
+}
+@keyframes aineko-glitch {
+  0% { filter: hue-rotate(40deg) saturate(1.6); transform: translate(2px, -1px); }
+  35% { filter: none; transform: translate(-2px, 1px); }
+  100% { filter: none; transform: none; }
+}
+.aineko-hud {
+  position: relative; width: min(760px, 96vw);
+  background: rgba(8, 12, 18, 0.92);
+  border: 1px solid #5a3a12;
+  box-shadow: 0 0 0 1px rgba(255,176,0,0.12), 0 24px 80px rgba(0,0,0,0.65), 0 0 40px rgba(255,80,20,0.12);
+  padding: 16px 18px 14px;
+  color: var(--text);
+}
+.aineko-hud-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.aineko-hud-cat {
+  background: none; border: 0; padding: 0; cursor: pointer; flex: 0 0 auto;
+}
+.aineko-hud-cat img { display: block; width: 72px; height: 72px; filter: drop-shadow(0 0 8px rgba(255,120,20,0.45)); }
+.aineko-kicker { font-size: 9px; letter-spacing: 1.8px; color: #c48a3a; }
+#aineko-view-title { font-size: 15px; letter-spacing: 1.4px; color: #ffe7b0; font-weight: 700; margin-top: 2px; }
+.aineko-view-close {
+  margin-left: auto; background: none; border: 0; color: var(--text-dim);
+  font-size: 22px; cursor: pointer; min-width: 36px;
+}
+.aineko-view-close:hover, .aineko-view-close:focus-visible { color: #ffb000; outline: none; }
+.aineko-readouts { display: grid; grid-template-columns: 180px 1fr; gap: 14px; }
+.aineko-si-card, .aineko-assess, .aineko-split > div {
+  border: 1px solid #2a2116; background: rgba(12, 10, 8, 0.55); padding: 10px;
+}
+.aineko-si { font-size: 36px; color: #ffe7b0; letter-spacing: 1px; line-height: 1.1; margin: 4px 0; }
+.aineko-epoch { color: #ffb000; font-size: 11px; }
+.aineko-ms { margin-top: 6px; font-size: 9px; letter-spacing: 1px; color: var(--text-dim); }
+.aineko-assess p { margin: 6px 0 0; line-height: 1.45; }
+.aineko-assess span { color: var(--text-dim); }
+.aineko-assess b { color: #eaf7ff; font-weight: 400; }
+.aineko-verdict { color: #ffb000; font-size: 11px; }
+.aineko-split { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; margin-top: 12px; }
+.aineko-vec { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed #2a2116; }
+.aineko-vec b { color: #ffe7b0; font-weight: 400; }
+.aineko-note {
+  display: block; width: 100%; text-align: left; margin-top: 8px;
+  background: none; border: 0; color: #eaf7ff; font: 12px/1.45 var(--mono); cursor: pointer; padding: 0;
+}
+.aineko-note-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; color: var(--text-dim); font-size: 9px; }
+.aineko-note-next {
+  background: none; border: 1px solid #5a3a12; color: #ffb000; font: 9px var(--mono);
+  letter-spacing: 1px; padding: 2px 6px; cursor: pointer;
+}
+.aineko-binary {
+  margin: 12px 0 0; padding: 8px 10px; overflow-x: auto;
+  border-top: 1px solid #2a2116; color: #8a6a3a;
+  font: 10px/1.45 var(--mono); letter-spacing: 0.4px;
+}
+@media (max-width: 720px) {
+  .aineko-readouts, .aineko-split { grid-template-columns: 1fr; }
+  .aineko-hud-cat img { width: 56px; height: 56px; }
 }

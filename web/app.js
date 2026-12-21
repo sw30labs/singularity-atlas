@@ -851,6 +851,7 @@ $("#math-expand").addEventListener("click", openMathModal);
 $("#math-close").addEventListener("click", closeMathModal);
 $("#math-modal").addEventListener("click", (ev) => { if (ev.target.id === "math-modal") closeMathModal(); });
 document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && window.AinekoView && window.AinekoView.isOpen()) return;
   if (ev.key === "Escape" && !$("#math-modal").classList.contains("hidden") && !ev.target.closest(".math-svg")) closeMathModal();
 });
 let mathResizeTimer = null;
@@ -910,6 +911,7 @@ async function pollState() {
     renderTicker();
     rebuildGlobeLayers();
     setAineko(!!STATE.ingest_running);
+    if (window.AinekoView) window.AinekoView.onState(STATE);
   } catch (e) {
     console.warn("state poll failed", e);
   }
