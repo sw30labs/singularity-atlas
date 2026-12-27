@@ -35,6 +35,58 @@
       "last_exit": 0,
       "turns": 1,
       "note": "landed turn 2"
+    },
+    {
+      "title": "Harden the landed feed-freshness check at the API boundary: /api/feeds must classify every configured feed as ok/stale/broken/never, and feed_status must not raise on malformed, missing, or future last_fetch values (a bad timestamp must never take down /api/state)",
+      "check_command": "test -f tests/test_feed_freshness_api.py && uv run pytest tests/test_feed_freshness_api.py -q",
+      "paths": [
+        "tests/test_feed_freshness_api.py",
+        "singularity_atlas/feeds.py",
+        "singularity_atlas/api.py"
+      ],
+      "check_hash": "ee97b3c7cac7",
+      "night": "night/2026-12-08",
+      "attempted": true,
+      "done": true,
+      "voided": false,
+      "void_reason": "",
+      "last_exit": 0,
+      "turns": 9,
+      "note": "landed turn 11"
+    },
+    {
+      "title": "Harden duplicate-story grouping in the review brief: cross-feed near-duplicates (case, punctuation, HTML entities, collapsed whitespace, trailing ' - Site' suffix) collapse into one group while genuinely distinct stories stay separate, and every grouped story keeps its https source link",
+      "check_command": "test -f tests/test_maintenance_dedupe.py && uv run pytest tests/test_maintenance_dedupe.py -q",
+      "paths": [
+        "tests/test_maintenance_dedupe.py",
+        "singularity_atlas/maintenance.py"
+      ],
+      "check_hash": "ac784f1a9d30",
+      "night": "night/2026-12-08",
+      "attempted": true,
+      "done": true,
+      "voided": false,
+      "void_reason": "",
+      "last_exit": 0,
+      "turns": 2,
+      "note": "landed turn 6"
+    },
+    {
+      "title": "Add a runnable CLI to singularity_atlas/maintenance.py (python -m singularity_atlas.maintenance [--out PATH]) that prints or writes the markdown review brief (feed freshness, broken sources, duplicate groups, per-story https links) for human review; cover --help and a rendered brief offline",
+      "check_command": "test -f tests/test_maintenance_cli.py && uv run pytest tests/test_maintenance_cli.py -q",
+      "paths": [
+        "singularity_atlas/maintenance.py",
+        "tests/test_maintenance_cli.py"
+      ],
+      "check_hash": "a225fe8ef2c0",
+      "night": "night/2026-12-27",
+      "attempted": true,
+      "done": true,
+      "voided": false,
+      "void_reason": "",
+      "last_exit": 0,
+      "turns": 1,
+      "note": "landed turn 1"
     }
   ]
 }
