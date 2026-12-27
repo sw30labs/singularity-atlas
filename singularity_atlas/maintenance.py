@@ -12,9 +12,12 @@ exception).
 
 from __future__ import annotations
 
+import argparse
 import html
 import re
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import config, feeds
 
@@ -150,3 +153,29 @@ def render_brief(stories: list[dict] | None = None, *,
         lines.append("- None")
 
     return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point: print or write the maintenance review brief."""
+    parser = argparse.ArgumentParser(
+        prog="python -m singularity_atlas.maintenance",
+        description="Render the read-only maintenance review brief as markdown.",
+    )
+    parser.add_argument(
+        "--out",
+        metavar="PATH",
+        help="write the brief to PATH instead of stdout",
+    )
+    args = parser.parse_args(argv)
+    brief = render_brief()
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(brief, encoding="utf-8")
+    else:
+        sys.stdout.write(brief)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
