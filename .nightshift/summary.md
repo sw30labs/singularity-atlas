@@ -1,72 +1,58 @@
-# Nightshift — 2026-12-05
+# Nightshift — 2026-12-27
 
-**2 of 2 landed · 0 void · 0 open — brief exhausted**
+**1 of 2 landed · 1 void · 0 open — brief exhausted**
 
 **Repo:** `/Users/spider/REPOS/singularity-atlas`
-**Branch:** `night/2026-12-05`
+**Branch:** `night/2026-12-27`
 **Halt:** remaining_zero
 **Remaining:** 0
-**Base:** main @ f6a1446
-**Main:** main @ f6a1446 (unchanged)
+**Base:** main @ 8fceec9
+**Main:** main @ 8fceec9 (unchanged)
 **Host python:** /Users/spider/REPOS/singularity-atlas/.venv/bin/python (.venv)
 
 ## Frozen brief
 
-- **#1 [done]** Add feeds.feed_status(now, stale_after_h) classifying every configured feed as ok/stale/broken/never and expose it from /api/feeds; cover all four states offline
-  - check: `test -f tests/test_feed_freshness.py && uv run pytest tests/test_feed_freshness.py -q`
-  - paths: singularity_atlas/feeds.py, singularity_atlas/config.py, singularity_atlas/api.py, tests/test_feed_freshness.py
+- **#1 [done]** Add a runnable CLI to singularity_atlas/maintenance.py (python -m singularity_atlas.maintenance [--out PATH]) that prints or writes the markdown review brief (feed freshness, broken sources, duplicate groups, per-story https links) for human review; cover --help and a rendered brief offline
+  - check: `test -f tests/test_maintenance_cli.py && uv run pytest tests/test_maintenance_cli.py -q`
+  - paths: singularity_atlas/maintenance.py, tests/test_maintenance_cli.py
   - note: landed turn 1
   - turns: 1
-  - commits: acd175b
-- **#2 [done]** Add read-only singularity_atlas/maintenance.py: group duplicate stories by normalized title and render a short markdown review brief with feed freshness, broken sources, duplicate groups, and per-story source links; cover it offline
-  - check: `test -f tests/test_maintenance.py && uv run pytest tests/test_maintenance.py -q`
-  - paths: singularity_atlas/maintenance.py, tests/test_maintenance.py
-  - note: landed turn 2
-  - turns: 1
-  - commits: 9f3bf8e
+  - commits: c7d9f90
+- **#2 [void]** Harden duplicate-story grouping in maintenance.normalize_title: strip a trailing publisher suffix (' - Site', ' | Site', ' — Site', 1-4 words) so the same story with and without its site suffix collapses into one group while genuinely distinct stories stay separate; extend the dedupe regression test with both cases
+  - check: `test -f tests/test_maintenance_dedupe.py && uv run pytest tests/test_maintenance_dedupe.py -q`
+  - paths: singularity_atlas/maintenance.py, tests/test_maintenance_dedupe.py
+  - commits: c7d9f90
 
 ## Voided / skipped-as-duplicate
 
-- none
+- **#2 [duplicate_of_history]** Harden duplicate-story grouping in maintenance.normalize_title: strip a trailing publisher suffix (' - Site', ' | Site', ' — Site', 1-4 words) so the same story with and without its site suffix collapses into one group while genuinely distinct stories stay separate; extend the dedupe regression test with both cases
+  - check: `test -f tests/test_maintenance_dedupe.py && uv run pytest tests/test_maintenance_dedupe.py -q`
 
 ## What changed
 
 ```
-9f3bf8e nightshift: turn 2 — Create singularity_atlas/maintenance.py as a read-only module that group
-acd175b nightshift: turn 1 — In singularity_atlas/feeds.py add feed_status(now, stale_after_h) return
-9e6c3de nightshift: freeze brief (2 upgrades)
+c7d9f90 nightshift: turn 1 — In singularity_atlas/maintenance.py only, add a runnable CLI (python -m
+5663ba5 nightshift: freeze brief (2 upgrades)
 ```
 
 ```
-singularity_atlas/api.py         |   2 +-
- singularity_atlas/config.py      |   1 +
- singularity_atlas/feeds.py       |  55 ++++++++++++++
- singularity_atlas/maintenance.py | 152 +++++++++++++++++++++++++++++++++++++++
- tests/test_feed_freshness.py     |  97 +++++++++++++++++++++++++
- tests/test_maintenance.py        | 145 +++++++++++++++++++++++++++++++++++++
- 6 files changed, 451 insertions(+), 1 deletion(-)
+singularity_atlas/maintenance.py | 29 ++++++++++++++++++++
+ tests/test_maintenance_cli.py    | 57 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 86 insertions(+)
 ```
 
-`git diff f6a1446...night/2026-12-05 -- . ':!.nightshift'`
+`git diff 8fceec9...night/2026-12-27 -- . ':!.nightshift'`
 
 ## Land it
 
-- merge: `git checkout main && git merge --no-ff night/2026-12-05`
-- cherry-pick keepers: `git cherry-pick acd175b 9f3bf8e`
-- drop: `git branch -D night/2026-12-05`
+- merge: `git checkout main && git merge --no-ff night/2026-12-27`
+- cherry-pick keepers: `git cherry-pick c7d9f90`
+- drop: `git branch -D night/2026-12-27`
 - `.nightshift/ledger.json` rides along on merge
 
 ## What the critic refused
 
-- turn 1
-  - Upgrade 1 host check passed: tests/test_feed_freshness.py exists and all 10 tests passed.
-  - All changed files are within current_job_paths; no out-of-scope writes detected.
-  - Upgrade 2 was not passed because its host check failed (tests/test_maintenance.py missing or failing).
-- turn 2
-  - Upgrade 2 host check passed: tests/test_maintenance.py exists and all 9 tests passed.
-  - The only new project files are singularity_atlas/maintenance.py and tests/test_maintenance.py, both within current_job_paths.
-  - The .nightshift/brief.json and .nightshift/turns.jsonl changes are orchestrator bookkeeping, not writer project edits.
-  - No out-of-scope project files to revert.
+- nothing slashed this night
 
 ## Owner portfolio priority (scope for this night)
 {
