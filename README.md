@@ -138,3 +138,7 @@ It does **not** cover `ref/`, which is gitignored: a local *Accelerando*
 machine, but this repository does not redistribute either. [NOTICE](NOTICE)
 records the full attribution, the acknowledgements, and the scope of each
 licence.
+
+## Repository profile
+
+- [View the repository profile](https://sw30labs.github.io/singularity-atlas/profile/)
