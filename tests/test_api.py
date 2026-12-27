@@ -30,13 +30,16 @@ class TestStatic:
         assert "SINGULARITY" in r.text.upper()
 
     def test_static_assets(self, client):
-        for path in ("/static/app.js", "/static/style.css", "/static/favicon.svg"):
+        for path in ("/static/app.js", "/static/style.css", "/static/favicon.svg",
+                     "/static/aineko-view.js", "/static/aineko.svg"):
             assert client.get(path).status_code == 200
 
     def test_glyphs_in_chrome(self, client):
         html = client.get("/").text
         assert 'id="lobster"' in html
         assert 'id="aineko"' in html
+        assert 'id="aineko-view"' in html
+        assert "AINEKO // SUBSTRATE TELEMETRY" in html
 
 
 class TestEndpoints:

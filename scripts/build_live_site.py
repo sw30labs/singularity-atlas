@@ -194,6 +194,7 @@ def main() -> int:
         return hashlib.sha256(data).hexdigest()[:10]
     for ref, data in (("/style.css", (WEB / "style.css").read_bytes()),
                       ("/app.js", js.encode()),
+                      ("/aineko-view.js", (WEB / "aineko-view.js").read_bytes()),
                       ("/static-shim.js", (WEB / "static-shim.js").read_bytes())):
         tag = f'"{ref}"'
         if tag not in html:
@@ -202,7 +203,7 @@ def main() -> int:
         html = html.replace(tag, f'"{ref}?v={ver(data)}"')
     (out / "index.html").write_text(html)
     (out / "app.js").write_text(js)
-    for f in ("style.css", "favicon.svg", "static-shim.js"):
+    for f in ("style.css", "favicon.svg", "static-shim.js", "aineko-view.js", "aineko.svg"):
         shutil.copy(WEB / f, out / f)
 
     total = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())

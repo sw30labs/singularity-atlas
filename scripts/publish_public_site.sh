@@ -6,7 +6,7 @@
 # Never ships ref/, loop_issues, the private data/ dir, *.zip, or anything from export_graph.sh.
 #
 # Layout of the site repo after each run (live mode = scripts/build_live_site.py present):
-#   /index.html /app.js /style.css /favicon.svg /static-shim.js   <- interactive Atlas (static)
+#   /index.html /app.js /aineko-view.js /style.css /favicon.svg /aineko.svg /static-shim.js   <- interactive Atlas (static)
 #   /data/{state,globe,entities,math}.json /data/{graph,archive-entity}/<slug>.json   <- baked API data
 #   /vendor/{globe.gl.min.js,earth-night.jpg}                      <- pinned, vendored
 #   /snapshot.json                                                 <- latest slim snapshot (monitoring)
@@ -156,7 +156,8 @@ import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 CAPS = {"data/state.json": 400_000, "data/globe.json": 200_000, "data/entities.json": 20_000, "data/math.json": 200_000,
-        "index.html": 50_000, "app.js": 100_000, "style.css": 60_000, "static-shim.js": 10_000, "favicon.svg": 10_000}
+        "index.html": 50_000, "app.js": 100_000, "aineko-view.js": 40_000, "style.css": 60_000,
+        "static-shim.js": 10_000, "favicon.svg": 10_000, "aineko.svg": 10_000}
 DIR_CAPS = {"data/graph": 60_000, "data/archive-entity": 20_000}
 FORBIDDEN = {"snippet", "description", "body", "content", "markdown", "html"}
 ALLOWED_FILES = set(CAPS) | {"vendor/globe.gl.min.js", "vendor/earth-night.jpg"}
@@ -354,7 +355,7 @@ fi
 
 # Final allowlist check over the whole site tree (excluding .git).
 BAD=$(find "$SITE" -path "$SITE/.git" -prune -o -type f -print | sed "s|^$SITE/||" | \
-      grep -Ev '^(index\.html|snapshot\.json|board\.png|app\.js|style\.css|favicon\.svg|static-shim\.js|_headers|robots\.txt|404\.html|README\.md|archive/index\.html|board/(index\.html|board\.png)|vendor/(globe\.gl\.min\.js|earth-night\.jpg)|data/(state|globe|entities|math)\.json|data/(graph|archive-entity)/[a-z0-9-]+\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}/(index\.html|snapshot\.json|board\.png))$' || true)
+      grep -Ev '^(index\.html|snapshot\.json|board\.png|app\.js|aineko-view\.js|style\.css|favicon\.svg|aineko\.svg|static-shim\.js|_headers|robots\.txt|404\.html|README\.md|archive/index\.html|board/(index\.html|board\.png)|vendor/(globe\.gl\.min\.js|earth-night\.jpg)|data/(state|globe|entities|math)\.json|data/(graph|archive-entity)/[a-z0-9-]+\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}/(index\.html|snapshot\.json|board\.png))$' || true)
 [ -z "$BAD" ] || { echo "$(stamp) FAIL: non-allowlisted files in site repo:"$'\n'"$BAD" >&2; exit 1; }
 
 # ---------------------------------------------------------------- 5. commit + push (site repo only)

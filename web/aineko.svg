@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#c4622d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <!-- Canonical rust line-art sitting cat: Aineko, watching. -->
+  <path d="M16 44c-8-2-11-10-7-16 2-3 6-4 9-2"/>
+  <path d="M20 54c0-12 6-20 14-20h2c9 0 15 8 15 20"/>
+  <path d="M34 34V24"/>
+  <circle cx="40" cy="19" r="8.5"/>
+  <path d="M33.5 14.5 31 6l7 6.2"/>
+  <path d="M43.8 13.2 50 5.5l1.4 9.4"/>
+  <circle cx="37.2" cy="19.2" r="1.15" fill="#c4622d" stroke="none"/>
+  <circle cx="43.4" cy="19.2" r="1.15" fill="#c4622d" stroke="none"/>
+  <path d="M39.2 23.2c.7.8 2.1.8 2.8 0"/>
+  <path d="M27 54c2-4 6-6 10-6"/>
+  <path d="M22 54h28"/>
+</svg>

@@ -90,6 +90,13 @@
             <circle cx="16.4" cy="10.1" r="0.55" fill="currentColor" stroke="none"/>
             <circle cx="18.6" cy="10.1" r="0.55" fill="currentColor" stroke="none"/>
           </g>
+          <g class="blink-eyes">
+            <path d="M16 10.2h1.1M18.2 10.2h1.1"/>
+          </g>
+          <g class="lace-eyes">
+            <circle cx="16.4" cy="10.1" r="0.85" fill="#ffb000" stroke="none"/>
+            <circle cx="18.6" cy="10.1" r="0.85" fill="#ff3b1f" stroke="none"/>
+          </g>
         </svg>
         <span class="aineko-label">IDLE</span>
       </div>
@@ -173,6 +180,51 @@
   <div class="drawer-body" id="drawer-body"></div>
 </div>
 
+<div id="aineko-view" class="aineko-view hidden" hidden role="dialog" aria-modal="true" aria-labelledby="aineko-view-title">
+  <div class="aineko-scan" aria-hidden="true"></div>
+  <div class="aineko-hud">
+    <div class="aineko-hud-head">
+      <button type="button" id="aineko-hud-cat" class="aineko-hud-cat" aria-label="Dismiss Aineko View">
+        <img src="/static/aineko.svg" alt="" width="72" height="72">
+      </button>
+      <div>
+        <div class="aineko-kicker">NEURAL LACE · PASSIVE TAP</div>
+        <h2 id="aineko-view-title">AINEKO // SUBSTRATE TELEMETRY</h2>
+      </div>
+      <button type="button" id="aineko-view-close" class="aineko-view-close" aria-label="close">×</button>
+    </div>
+    <div class="aineko-readouts">
+      <div class="aineko-si-card">
+        <div class="aineko-kicker">HUMAN INDEX</div>
+        <div id="aineko-si" class="aineko-si">—</div>
+        <div id="aineko-epoch" class="aineko-epoch">—</div>
+        <div id="aineko-milestone" class="aineko-ms">MILESTONE · —</div>
+      </div>
+      <div class="aineko-assess">
+        <div class="aineko-kicker">FIELD ASSESSMENT</div>
+        <p><span>Human estimate:</span> <b id="aineko-human">awaiting substrate</b></p>
+        <p><span>Actual status:</span> <b id="aineko-actual">still listening.</b></p>
+        <p id="aineko-verdict" class="aineko-verdict">Human estimate: awaiting substrate. Actual status: still listening.</p>
+      </div>
+    </div>
+    <div class="aineko-split">
+      <div>
+        <div class="aineko-kicker">TOP VECTORS</div>
+        <div id="aineko-vectors" class="aineko-vectors">waiting for the atlas payload</div>
+      </div>
+      <div>
+        <div class="aineko-kicker">FIELD NOTES</div>
+        <button type="button" id="aineko-note" class="aineko-note">No substrate on the glass yet. I can wait. Cats are good at that.</button>
+        <div class="aineko-note-bar">
+          <span id="aineko-note-meta">click to cycle</span>
+          <button type="button" id="aineko-note-next" class="aineko-note-next">NEXT ▸</button>
+        </div>
+      </div>
+    </div>
+    <pre id="aineko-binary" class="aineko-binary" aria-label="NUL-terminated substrate tag"></pre>
+  </div>
+</div>
+
 <div id="math-modal" class="math-modal hidden" role="dialog" aria-modal="true" aria-labelledby="math-modal-title">
   <div class="math-modal-box">
     <div class="drawer-head">
@@ -186,6 +238,7 @@
   </div>
 </div>
 
+<script src="/static/aineko-view.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
