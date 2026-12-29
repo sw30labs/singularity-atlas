@@ -347,14 +347,14 @@ for f in sorted(Path(sys.argv[1]).glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-
     if h2 != h:
         f.write_text(h2); print("scrubbed fonts", f.parent.name + "/index.html")
 PY
-if find "$SITE" -path "$SITE/.git" -prune -o -type f \( -name '*.html' -o -name '*.json' -o -name '*.js' -o -name '*.css' \) -not -path '*/vendor/*' -print0 | \
+if find -L "$SITE" -path "$SITE/.git" -prune -o -type f \( -name '*.html' -o -name '*.json' -o -name '*.js' -o -name '*.css' \) -not -path '*/vendor/*' -print0 | \
      xargs -0 grep -EIl "$LEAK_RE" >&2; then
   echo "$(stamp) FAIL: leak scan matched in site tree (files above) — refusing to publish" >&2; exit 1
 fi
 
 # Final allowlist check over the whole site tree (excluding .git).
-BAD=$(find "$SITE" -path "$SITE/.git" -prune -o -type f -print | sed "s|^$SITE/||" | \
-      grep -Ev '^(index\.html|snapshot\.json|board\.png|app\.js|style\.css|favicon\.svg|static-shim\.js|_headers|robots\.txt|404\.html|README\.md|archive/index\.html|board/(index\.html|board\.png)|vendor/(globe\.gl\.min\.js|earth-night\.jpg)|data/(state|globe|entities|math)\.json|data/(graph|archive-entity)/[a-z0-9-]+\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}/(index\.html|snapshot\.json|board\.png))$' || true)
+BAD=$(find -L "$SITE" -path "$SITE/.git" -prune -o -type f -print | sed "s|^$SITE/||" | \
+      grep -Ev '^(index\.html|snapshot\.json|board\.png|app\.js|style\.css|favicon\.svg|static-shim\.js|_headers|robots\.txt|404\.html|README\.md|docs/profile/index\.html|archive/index\.html|board/(index\.html|board\.png)|vendor/(globe\.gl\.min\.js|earth-night\.jpg)|data/(state|globe|entities|math)\.json|data/(graph|archive-entity)/[a-z0-9-]+\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}/(index\.html|snapshot\.json|board\.png))$' || true)
 [ -z "$BAD" ] || { echo "$(stamp) FAIL: non-allowlisted files in site repo:"$'\n'"$BAD" >&2; exit 1; }
 
 # ---------------------------------------------------------------- 5. commit + push (site repo only)
